@@ -670,28 +670,17 @@ body.dark-mode {
   margin-right: auto;
 }
 
-/* Message Avatar */
+/* Message avatar — layout slot only. The tutor's arch mark lives in
+   tm-chat.css §15; the old emoji circle (background, border, radius) is gone. */
 .message-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  font-size: 1.25rem;
   flex-shrink: 0;
-  background: var(--surface-elevated, #f3f4f6);
-  border: 2px solid var(--border-color, #e5e7eb);
 }
 
 .message.user .message-avatar {
-  background: var(--primary);
-  color: white;
-  border-color: var(--primary);
-}
-
-.message.ai .message-avatar {
-  background: var(--surface-elevated, #f3f4f6);
+  display: none;
 }
 
 .message-content {
@@ -4716,14 +4705,9 @@ body.dark-mode .ai-fetched-image figcaption {
    FLAT CHAT REDESIGN (2026-08) — bubbles + input bar
    Message bubbles: dropped the bordered/sticker-shadow "card" look.
    AI turns are plain text on the page; user turns are a simple filled
-   pill. Per-message avatars are hidden — appended late so it wins over
-   the earlier card-style declarations (border/shadow/background) without
-   touching their font-size/max-width rules, which stay as they are.
+   pill. The per-message emoji avatar is gone: a tutor turn now carries
+   the arch mark (tm-chat.css §15), and student turns carry no avatar.
    ==================================================================== */
-
-.message-avatar {
-    display: none;
-}
 
 .message.ai .message-content {
     background: transparent;

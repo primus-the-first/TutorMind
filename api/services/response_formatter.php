@@ -4,15 +4,49 @@
  * Converts raw AI markdown text to safe HTML, with LaTeX and code block protection.
  */
 
+if (!function_exists('tmStripCorrectMarker')) {
+    /**
+     * Remove a leading `[[correct]]` line (the model's right-answer marker).
+     * The stored message keeps the marker; every rendered path strips it.
+     */
+    function tmStripCorrectMarker($text)
+    {
+        return preg_replace('/^\s*\[\[correct\]\]\s*/i', '', (string) $text, 1);
+    }
+}
+
+if (!function_exists('tmApplyReplyMarkers')) {
+    /**
+     * If the raw text started with `[[correct]]`, prepend a hidden flag to the
+     * produced HTML so the client can close the tutor's arch with a keystone.
+     * The flag is empty and hidden, so copy / read-aloud never see it.
+     *
+     * @param string $text The raw text (before tmStripCorrectMarker())
+     * @param string $html The rendered HTML
+     */
+    function tmApplyReplyMarkers($text, $html)
+    {
+        if (preg_match('/^\s*\[\[correct\]\]/i', (string) $text)) {
+            return '<span class="tm-correct-flag" hidden></span>' . $html;
+        }
+        return $html;
+    }
+}
+
 if (!function_exists('formatResponse')) {
     function formatResponse($text)
     {
         $protections = [];
         $counter = 0;
 
+        $rawText = (string) $text;
+        // A leading [[correct]] line never reaches the student (it becomes the
+        // hidden flag prepended to the HTML at the end).
+        $text = tmStripCorrectMarker($rawText);
+
         // The model must not be able to forge a placeholder (e.g. put XPROTECTX0XPROTECTX in a link
         // URL) and have protected content restored into an attribute.
-        $text = str_replace('XPROTECTX', '', (string)$text);
+        $text = str_replace('XPROTECTX', '', $text);
 
         // IMPORTANT: Protect code blocks FIRST, before LaTeX or inline code
         // This prevents ${variables} in code from being caught by LaTeX $ protection
@@ -121,6 +155,9 @@ if (!function_exists('formatResponse')) {
         // (browsers auto-correct <p><pre> but leave dangling empty <p> tags and extra spacing)
         $html = preg_replace('/<p>\s*(<pre[\s>])/s', '$1', $html);
         $html = preg_replace('/(<\/pre>)\s*<\/p>/s', '$1', $html);
+
+        // Keep the right-answer state: a hidden flag on the reply's HTML.
+        $html = tmApplyReplyMarkers($rawText, $html);
 
         return $html;
     }

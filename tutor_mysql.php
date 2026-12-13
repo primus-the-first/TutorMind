@@ -16,6 +16,8 @@ require_once 'includes/check_auth.php'; // Secure this page
 require_once 'includes/db_mysql.php';
 require_once 'includes/webpush_config.php';
 require_once 'includes/illustrations.php';
+// Reply markers ([[correct]] → hidden flag) and the shared markdown formatter
+require_once __DIR__ . '/api/services/response_formatter.php';
 
 try {
     $vapidPublicKey = getWebPushConfig()['vapid_public_key'];
@@ -155,11 +157,20 @@ if (isset($_GET['conversation_id'])) {
             
             $Parsedown = new Parsedown();
             $Parsedown->setBreaksEnabled(true);
-            
+
+            // The tutor's arch mark, same SVG as tutorMarkSVG() in tutor_mysql.js
+            // (tm-chat.css §15 draws it; history marks render static).
+            $tutor_mark_svg = '<svg class="tm-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">'
+                . '<path class="arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30"/>'
+                . '<circle class="base" cx="6" cy="30" r="2.5"/>'
+                . '<circle class="base" cx="34" cy="30" r="2.5"/>'
+                . '<circle class="apex" cx="20" cy="8" r="3.4"/>'
+                . '<path class="key" d="M16.5 5 H23.5 L22 12 H18 Z"/>'
+                . '</svg>';
+
             foreach ($messages as $msg) {
                 $role = $msg['role']; // 'user' or 'model' (ai)
                 $roleClass = ($role === 'user') ? 'user' : 'ai';
-                $avatar = ($role === 'user') ? '👤' : '🤖';
                 $parts = json_decode($msg['content'], true);
 
                 // Silent widget echo (see tm-widgets.js buildCheck/buildChips/buildTask
@@ -190,6 +201,7 @@ if (isset($_GET['conversation_id'])) {
                 }
 
                 $messageContentHtml = '';
+                $isCorrect = false;
                 
                 // Handle parts (text/images)
                 // For user messages, file context is stored as text starting with
@@ -209,8 +221,17 @@ if (isset($_GET['conversation_id'])) {
                                 }
                                 $attachmentPillsHtml .= '<div class="message-attachment-pill"><i class="fas fa-file-alt"></i> ' . $filename . '</div>';
                             } else {
-                                // Normal text (user question or AI response)
-                                $html = $Parsedown->text($part['text']);
+                                // Normal text (user question or AI response). A model reply may
+                                // start with [[correct]]; strip it and keep only the hidden flag
+                                // (the reply formatter does the same for live/cached HTML).
+                                $partText = $part['text'];
+                                $html = $Parsedown->text(tmStripCorrectMarker($partText));
+                                if ($role !== 'user') {
+                                    $html = tmApplyReplyMarkers($partText, $html);
+                                    if (preg_match('/^\s*\[\[correct\]\]/i', $partText)) {
+                                        $isCorrect = true;
+                                    }
+                                }
                                 $questionHtml .= $html;
                             }
                         }
@@ -243,9 +264,15 @@ if (isset($_GET['conversation_id'])) {
                     </div>';
                 }
                 
+                // Tutor turns carry the arch mark; student turns carry no avatar.
+                $avatarHtml = '';
+                if ($roleClass === 'ai') {
+                    $avatarHtml = '<div class="message-avatar' . ($isCorrect ? ' is-correct' : '') . '">' . $tutor_mark_svg . '</div>';
+                }
+
                 $ssr_messages_html .= '
                 <div class="message ' . $roleClass . '" data-message-id="' . $msg['id'] . '">
-                    <div class="message-avatar">' . $avatar . '</div>
+                    ' . $avatarHtml . '
                     <div class="message-content">
                         ' . $messageContentHtml . $editedBadge . '
                     </div>' . $editButton . '
@@ -659,6 +686,10 @@ function tm_goal_icon($paths) {
                         </button>
 
                         <textarea id="question" name="question" class="main-text-input" placeholder="Ask anything" rows="1" style="resize: none; overflow-y: hidden;"></textarea>
+
+                        <!-- Shown only while the tutor's closing question is open
+                             (body.tm-awaiting, set by syncOpenQuestion() in tutor_mysql.js) -->
+                        <span class="tm-await-tag" id="tmAwaitTag">Tutor's waiting on you</span>
 
                         <div class="trailing-actions">
                             <span class="voice-cluster">

@@ -622,6 +622,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Detect user scroll
     chatMessages.addEventListener('scroll', syncScrollButton);
 
+    // --- The dotted rung: open question → composer ---
+    // One absolutely positioned element inside the chat wrapper. It is lined up
+    // on scroll / resize / after a reply, and shows only while the open
+    // question's bottom edge is on screen and above the composer.
+    const chatWrapperEl = document.querySelector('.main-chat-wrapper');
+    const composerBarEl = document.querySelector('.combined-input-bar');
+    const rungEl = document.createElement('div');
+    rungEl.className = 'tm-rung';
+    rungEl.setAttribute('aria-hidden', 'true');
+    if (chatWrapperEl) chatWrapperEl.appendChild(rungEl);
+    let rungFrame = null;
+
+    function positionRung() {
+        rungFrame = null;
+        if (!rungEl || !chatWrapperEl || !composerBarEl) return;
+        const open = chatMessages.querySelector('.message.ai .tm-yourturn:not(.is-answered)');
+        if (!open) { rungEl.style.opacity = '0'; return; }
+        const ab = chatWrapperEl.getBoundingClientRect();
+        const qb = open.getBoundingClientRect();
+        const cb = composerBarEl.getBoundingClientRect();
+        const view = chatMessages.getBoundingClientRect();
+        const top = qb.bottom + 6 - ab.top;
+        const bottom = cb.top - 6 - ab.top;
+        const visible = qb.bottom <= view.bottom + 1 && qb.top < view.bottom && top < bottom && bottom > 0;
+        if (!visible) { rungEl.style.opacity = '0'; return; }
+        rungEl.style.left = (qb.left + 7 - ab.left) + 'px';
+        rungEl.style.top = top + 'px';
+        rungEl.style.height = Math.max(0, bottom - top) + 'px';
+        rungEl.style.opacity = '0.7';
+    }
+
+    function scheduleRung() {
+        if (rungFrame) return;
+        rungFrame = requestAnimationFrame(positionRung);
+    }
+
+    chatMessages.addEventListener('scroll', scheduleRung, { passive: true });
+    window.addEventListener('resize', scheduleRung);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleRung);
+
     // While a fresh reply types out the view stays where the student is reading:
     // following the text down the page would carry them past the explanation
     // before they've read it (and past the question that is about to open).
@@ -735,17 +775,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
 
+    // The tutor's arch mark, shared by live replies, the typing indicator and
+    // (mirrored in tutor_mysql.php) the server-rendered history markup.
+    // CSS in tm-chat.css §15 turns these parts into the drawing / landed /
+    // correct states.
+    function tutorMarkSVG() {
+        return '<svg class="tm-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">'
+            + '<path class="arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30"/>'
+            + '<circle class="base" cx="6" cy="30" r="2.5"/>'
+            + '<circle class="base" cx="34" cy="30" r="2.5"/>'
+            + '<circle class="apex" cx="20" cy="8" r="3.4"/>'
+            + '<path class="key" d="M16.5 5 H23.5 L22 12 H18 Z"/>'
+            + '</svg>';
+    }
+
     // --- Function to add a message to the chat window ---
     function addMessage(sender, messageHtml, animate = false, messageId = null, isEdited = false, onTyped = null) {
         const messageWrapper = document.createElement('div');
         messageWrapper.classList.add('message', sender); // 'message ai' or 'message user'
         if (messageId) messageWrapper.setAttribute('data-message-id', messageId);
 
-        // Add avatar
-        const avatar = document.createElement('div');
-        avatar.classList.add('message-avatar');
-        avatar.textContent = sender === 'ai' ? '🤖' : '👤';
-        messageWrapper.appendChild(avatar);
+        // Tutor turns carry the arch mark beside the reply (above it on phones).
+        // Student turns carry no avatar. A live reply's mark lands once as the
+        // reply starts typing; history marks render static.
+        if (sender === 'ai') {
+            const avatar = document.createElement('div');
+            avatar.classList.add('message-avatar');
+            if (animate) {
+                avatar.classList.add('is-landed');
+                messageWrapper.classList.add('tm-live');
+            }
+            avatar.innerHTML = tutorMarkSVG();
+            messageWrapper.appendChild(avatar);
+        }
 
         const messageBubble = document.createElement('div');
         messageBubble.classList.add('message-content');
@@ -753,7 +815,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         messageWrapper.appendChild(messageBubble);
         chatMessages.appendChild(messageWrapper);
 
-        if (sender === 'user') releaseScrollHold();
+        if (sender === 'user') {
+            releaseScrollHold();
+            syncOpenQuestion();
+        }
         if (animate && sender === 'ai') holdForReply(messageWrapper);
 
         if (animate && sender === 'ai') {
@@ -846,6 +911,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (window.TMWidgets.syncResume) window.TMWidgets.syncResume(chatMessages);
         }
 
+        // Tutor turns: the keystone key idea, the closing "your turn" question,
+        // and the closed-arch mark on a right answer. All idempotent — finalize
+        // runs more than once for a bubble (typing, reveal, hydration).
+        const wrapper = messageBubble.closest('.message');
+        if (wrapper && wrapper.classList.contains('ai')) {
+            decorateKeyIdeas(messageBubble);
+            decorateYourTurn(messageBubble);
+            syncCorrectMark(wrapper, messageBubble);
+        }
+
         // Add copy buttons to code blocks and trigger syntax highlighting
         addCopyButtonsToCodeBlocks(messageBubble);
 
@@ -859,6 +934,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 MathJax.typesetPromise([messageBubble]).then(() => {
                     // Scroll again after math rendering might have changed height
                     smartScrollToBottom();
+                    scheduleRung();
                 }).catch((err) => {
                     console.error('MathJax typeset failed:', err);
                 });
@@ -868,6 +944,104 @@ document.addEventListener('DOMContentLoaded', async () => {
                 MathJax.Hub.Queue(["Typeset", MathJax.Hub, messageBubble]);
             }
         }
+
+        // Open/answered question state + the dotted rung to the composer
+        syncOpenQuestion();
+    }
+
+    // --- Tutor presence: key idea, your turn, right-answer arch ---
+
+    // A reply may open with a blockquote that starts with **Key idea:** —
+    // Parsedown renders "<p><strong>Key idea:</strong> …". Turn it into the
+    // keystone card. Idempotent: a bubble already converted is left alone.
+    function decorateKeyIdeas(bubble) {
+        bubble.querySelectorAll('blockquote').forEach(function (bq) {
+            if (bq.classList.contains('tm-keyidea')) return;
+            if (!/^\s*Key idea\s*:/i.test(bq.textContent)) return;
+
+            let inner = bq.innerHTML;
+            const before = inner;
+            // Leading "<p><strong>Key idea:</strong>" (the usual shape)
+            inner = inner.replace(/^(\s*<p>)?\s*<strong>\s*Key idea\s*:\s*<\/strong>\s*/i, '$1');
+            // Plain-text variant, in case the model omitted the bold
+            if (inner === before) inner = inner.replace(/^(\s*<p>)?\s*Key idea\s*:\s*/i, '$1');
+            if (inner === before) return;
+            // A line break the model put right after the label would otherwise
+            // leave a blank line at the top of the callout.
+            inner = inner.replace(/^(\s*<p>)\s*(?:<br\s*\/?>\s*)?/i, '$1');
+
+            bq.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="M4 3 H18 L15 19 H7 Z"/></svg>'
+                + '<div class="tm-keyidea-body">'
+                + '<div class="tm-keyidea-label">Key idea</div>'
+                + '<div class="tm-keyidea-text">' + inner + '</div>'
+                + '</div>';
+            bq.classList.add('tm-keyidea');
+        });
+    }
+
+    // The reply's closing question: if the last top-level <p> ends in "?" and
+    // nothing but the footer follows it, lift it into the "Your turn" block.
+    // A reply that ends with a widget is left alone — the widget is the ask.
+    function decorateYourTurn(bubble) {
+        let last = bubble.lastElementChild;
+        while (last && (last.classList.contains('message-footer') || last.tagName === 'SCRIPT')) {
+            last = last.previousElementSibling;
+        }
+        if (!last) return;
+        if (last.classList.contains('tm-widget') || last.classList.contains('tm-focus-ghost')
+            || (last.querySelector && last.querySelector('.tm-widget, .tm-focus-ghost'))) {
+            return;
+        }
+        if (last.tagName !== 'P') return;
+        if (last.classList.contains('tm-yourturn')) return; // already decorated
+        if (!last.textContent.trim().endsWith('?')) return;
+
+        const label = document.createElement('span');
+        label.className = 'tm-yourturn-label';
+        label.textContent = 'Your turn';
+        last.insertBefore(label, last.firstChild);
+        last.classList.add('tm-yourturn');
+    }
+
+    // A `[[correct]]` marker was stripped server-side into a hidden flag; a right
+    // answer closes the arch beside this reply with the green keystone.
+    function syncCorrectMark(wrapper, bubble) {
+        const avatar = wrapper.querySelector('.message-avatar');
+        if (!avatar) return;
+        if (!bubble.querySelector('.tm-correct-flag')) return;
+        avatar.classList.add('is-correct');
+        // The drop animates once for a live reply; history renders it static.
+        if (wrapper.classList.contains('tm-live')) avatar.classList.add('is-correct-live');
+    }
+
+    // Only the question in the last tutor turn (with no student message after
+    // it) is open. Earlier ones become "You answered". Body class drives the
+    // composer's amber edge and the "Tutor's waiting on you" tag.
+    function syncOpenQuestion() {
+        const messages = Array.prototype.slice.call(chatMessages.querySelectorAll('.message'));
+        const aiMessages = messages.filter(function (m) { return m.classList.contains('ai'); });
+        const lastAi = aiMessages.length ? aiMessages[aiMessages.length - 1] : null;
+        let openQuestion = null;
+        if (lastAi) {
+            const lastIndex = messages.lastIndexOf(lastAi);
+            const userAfter = messages.slice(lastIndex + 1).some(function (m) {
+                return m.classList.contains('user');
+            });
+            if (!userAfter) {
+                const questions = lastAi.querySelectorAll('.tm-yourturn');
+                openQuestion = questions.length ? questions[questions.length - 1] : null;
+            }
+        }
+
+        chatMessages.querySelectorAll('.tm-yourturn').forEach(function (q) {
+            const isOpen = q === openQuestion;
+            q.classList.toggle('is-answered', !isOpen);
+            const label = q.querySelector('.tm-yourturn-label');
+            if (label) label.textContent = isOpen ? 'Your turn' : 'You answered';
+        });
+
+        document.body.classList.toggle('tm-awaiting', !!openQuestion);
+        scheduleRung();
     }
 
     // --- Three-Contact progress chip in the header ---
@@ -2792,10 +2966,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 indicatorWrapper.id = 'typing-indicator';
                 indicatorWrapper.classList.add('message', 'ai');
                 indicatorWrapper.innerHTML = `
-                    <div class="message-avatar">🤖</div>
+                    <div class="message-avatar is-drawing">${tutorMarkSVG()}</div>
                     <div class="message-content">
                         <div class="tm-typing-loader" role="status" aria-live="polite" aria-label="TutorMind is thinking">
-                            ${typeof TmLoader !== 'undefined' ? TmLoader.inlineHTML() : ''}
                             <span class="tm-typing-stage"></span>
                         </div>
                     </div>
@@ -3228,7 +3401,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             conversationTitleEl.style.display = 'none';
         }
         document.body.classList.add('chat-empty');
-        document.body.classList.remove('tm-encoded', 'tm-thinking', 'tm-loading-chat');
+        document.body.classList.remove('tm-encoded', 'tm-thinking', 'tm-loading-chat', 'tm-awaiting');
+        if (rungEl) rungEl.style.opacity = '0';
 
         // Clear session context
         if (window.sessionContextManager) {
