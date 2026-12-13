@@ -598,7 +598,7 @@ body.dark-mode .gs-msg--me .gs-msg__bubble { box-shadow: 0 3px 0 #3b1580; }
 .gs-round__voter + .gs-round__voter { margin-left: -6px; }
 .gs-round__voter.is-me { background: var(--primary); color: #fff; }
 .gs-round__n { min-width: 1.2em; text-align: right; font: 700 0.95rem var(--ds-font-display); }
-.gs-round__check { color: var(--tm-good); stroke-width: 2.6; }
+.gs-round__check { color: var(--tm-good-ink); stroke-width: 2.6; }
 .gs-round__bar { height: 6px; margin-top: 7px; border-radius: 6px; background: var(--ds-tint); overflow: hidden; }
 .gs-round__bar span { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--primary-light); transition: width 0.8s var(--ds-ease); }
 .is-right .gs-round__bar span { background: var(--tm-good); }

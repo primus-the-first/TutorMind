@@ -764,7 +764,7 @@ function tm_goal_icon($paths) {
 
         <section class="tm-voice__transcript" id="voice-mode-transcript" aria-label="This conversation"></section>
 
-        <footer class="tm-voice__foot">Tap the bridge to pause or interrupt<span class="tm-voice__keys"> · <kbd>Esc</kbd> to end</span></footer>
+        <footer class="tm-voice__foot">Tap the bridge to pause or interrupt<span class="tm-voice__keys">. Press <kbd>Esc</kbd> to end.</span></footer>
     </div>
 
     <!-- Toast for copy feedback -->

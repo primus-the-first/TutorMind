@@ -207,7 +207,7 @@ body.dark-mode .settings-overlay { background: rgba(0, 0, 0, 0.6); }
 .form-error-message {
     display: none;
     margin: 0;
-    color: var(--tm-bad);
+    color: var(--tm-bad-ink);
     font-size: 0.875rem;
 }
 

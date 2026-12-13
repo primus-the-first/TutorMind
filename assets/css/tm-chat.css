@@ -805,8 +805,8 @@ body .copy-toast.toast-info {
   box-shadow: var(--ds-lift-hi);
 }
 body .copy-toast::before { margin-right: 8px; }
-body .copy-toast.toast-success::before { color: var(--tm-good); }
-body .copy-toast.toast-error::before { color: var(--tm-bad); }
+body .copy-toast.toast-success::before { color: var(--tm-good-ink); }
+body .copy-toast.toast-error::before { color: var(--tm-bad-ink); }
 body .copy-toast.toast-warning::before { color: var(--cta-hover); }
 body .copy-toast.toast-info::before { color: var(--ds-accent-ink); }
 
@@ -1097,6 +1097,7 @@ body.dark-mode .tm-recall { background: rgba(0, 0, 0, 0.6); }
   animation: tmBoxIn 0.2s var(--ds-ease);
   outline: none;
 }
+.tm-recall__card:focus-visible { outline: 2px solid var(--ds-accent-ink, var(--primary)); outline-offset: 2px; }
 
 .tm-recall__head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .tm-recall__mark {

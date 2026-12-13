@@ -200,8 +200,8 @@
 .tm-verdict.tm-v-good { background: var(--tm-good-bg); border: 1.5px solid var(--tm-good); }
 .tm-verdict.tm-v-bad { background: var(--tm-bad-bg); border: 1.5px solid var(--tm-bad); }
 .tm-verdict-title { font-weight: 700; font-size: 0.85rem; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.4rem; }
-.tm-verdict.tm-v-good .tm-verdict-title { color: var(--tm-good); }
-.tm-verdict.tm-v-bad .tm-verdict-title { color: var(--tm-bad); }
+.tm-verdict.tm-v-good .tm-verdict-title { color: var(--tm-good-ink); }
+.tm-verdict.tm-v-bad .tm-verdict-title { color: var(--tm-bad-ink); }
 .tm-verdict-title::before {
   content: "";
   display: inline-block;
@@ -247,8 +247,9 @@
   font-size: 0.87rem;
   line-height: 1.5;
   color: var(--text-secondary);
-  border-left: 3px solid var(--cta, #f59e0b);
-  padding: 0.15rem 0 0.15rem 0.75rem;
+  background: var(--ds-tint);
+  border-radius: var(--ds-r-sm);
+  padding: 8px 12px;
 }
 
 /* ---------- Step reveal ---------- */
@@ -643,7 +644,7 @@
 .tm-code-output.tm-v-bad {
   border-color: var(--tm-bad);
   background: var(--tm-bad-bg);
-  color: var(--tm-bad);
+  color: var(--tm-bad-ink);
 }
 .tm-code-output.tm-empty {
   color: var(--text-secondary);
@@ -879,6 +880,7 @@ body.dark-mode .tm-focus-scrim { background: rgba(0, 0, 0, 0.6); }
   border-radius: var(--tm-widget-radius);
   outline: none;
 }
+.tm-focus-stage:focus-visible { outline: 2px solid var(--ds-accent-ink, var(--primary)); outline-offset: 2px; }
 .tm-widget.tm-lifted,
 .tm-widget.tm-lifted:hover {
   margin: 0;

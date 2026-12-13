@@ -16,8 +16,10 @@
   --cta-hover: #D97706;
   /* Correctness only — identical to assets/css/tm-widgets.css */
   --tm-good: #10b981;
+  --tm-good-ink: #047857;
   --tm-good-bg: rgba(16, 185, 129, 0.12);
   --tm-bad: #ef4444;
+  --tm-bad-ink: #b91c1c;
   --tm-bad-bg: rgba(239, 68, 68, 0.10);
 
   /* Surfaces (light). Canvas/stage values come from tm-loader.css. */
@@ -25,9 +27,10 @@
   --ds-surface: #ffffff;
   --ds-tint: #F5F3FF;
   --ds-ink: #1F2937;
-  --ds-ink-2: #6b7280;
+  --ds-ink-2: #5b6472;
   --ds-line: #e5e7eb;
   --ds-ink-on-cta: #1F2937;
+  --ds-ink-on-primary: #fff;
   --ds-accent-ink: var(--primary);
 
   /* Stage = the feature panels from the proposal (3D scenes, journey,
@@ -36,7 +39,7 @@
   --ds-stage-surface: #ffffff;
   --ds-stage-raised: #EDE9FE;
   --ds-stage-ink: #1F2937;
-  --ds-stage-ink-2: #6b7280;
+  --ds-stage-ink-2: #5b6472;
   --ds-stage-line: rgba(124, 58, 237, 0.14);
   --ds-stage-accent: var(--primary);
   --ds-stage-shadow: 0 30px 50px -30px rgba(91, 33, 182, 0.35);
@@ -84,6 +87,9 @@
 :root:has(> body.dark-mode) { color-scheme: only dark; }
 
 body.dark-mode {
+  --tm-good-ink: var(--tm-good);
+  --tm-bad-ink: #f87171;
+
   --ds-canvas: #16121F;
   --ds-surface: #1F1A2E;
   --ds-tint: #2a2440;

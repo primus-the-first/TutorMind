@@ -38,8 +38,9 @@
   text-wrap: balance;
 }
 /* Headings take focus programmatically on each step change (for screen
-   readers); they aren't controls, so no focus ring. */
+   readers); they aren't controls, so only keyboard focus draws a ring. */
 .onb-title:focus, .onb-quiz__q:focus { outline: none; }
+.onb-title:focus-visible, .onb-quiz__q:focus-visible { outline: 2px solid var(--ds-accent-ink, var(--primary)); outline-offset: 2px; }
 
 /* ---------- Progress: five stones ---------- */
 .onb-progress { display: grid; gap: 8px; }
@@ -177,9 +178,9 @@
 .onb-opt:disabled { cursor: default; }
 .onb-opt .ds-i { visibility: hidden; }
 .onb-opt.is-correct { border-color: var(--tm-good); background: var(--tm-good-bg); box-shadow: 0 3px 0 var(--tm-good); }
-.onb-opt.is-correct .ds-i { visibility: visible; color: var(--tm-good); }
+.onb-opt.is-correct .ds-i { visibility: visible; color: var(--tm-good-ink); }
 .onb-opt.is-wrong { border-color: var(--tm-bad); background: var(--tm-bad-bg); box-shadow: 0 3px 0 var(--tm-bad); }
-.onb-opt.is-wrong .ds-i { visibility: visible; color: var(--tm-bad); }
+.onb-opt.is-wrong .ds-i { visibility: visible; color: var(--tm-bad-ink); }
 .onb-quiz__feedback { margin: 0; min-height: 1.6em; color: var(--ds-ink-2); font-size: 0.95rem; }
 
 .onb-result {
