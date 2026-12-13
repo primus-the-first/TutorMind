@@ -196,6 +196,12 @@ const AI_UNSEEN_IMAGE_NOTE = "[An image was attached here, but you can't see ima
 const DEEPSEEK_MAX_IMAGES = 4;
 const AI_EARLIER_IMAGE_NOTE = "[An earlier image was attached here; it isn't included any more. If the student asks about it, ask them to attach it again. Never guess what it showed.]";
 
+// Output budget per DeepSeek call, reasoning included. Prod replies (Pulse, Dec 2026):
+// reasoning p90 2.3k / max 4.1k tokens, so 8192 is ~2x the largest real need. A reply
+// that hits it while still reasoning is a runaway, not a question that needs more room;
+// callDeepSeekAPI() retries those once with thinking off instead of raising the cap.
+if (!defined('DEEPSEEK_MAX_TOKENS')) define('DEEPSEEK_MAX_TOKENS', 8192);
+
 function callDeepSeekAPI($chatHistory, $systemPrompt, $apiKey, string $thinking = 'high') {
     $apiUrl = "https://api.deepseek.com/v1/chat/completions";
 
@@ -241,7 +247,7 @@ function callDeepSeekAPI($chatHistory, $systemPrompt, $apiKey, string $thinking 
     $body = [
         'model' => 'deepseek-flash',
         'messages' => $messages,
-        'max_tokens' => 8192,
+        'max_tokens' => DEEPSEEK_MAX_TOKENS,
         'temperature' => 0.7, // ignored while thinking is on
         'stream' => false
     ];
@@ -312,7 +318,21 @@ function callDeepSeekAPI($chatHistory, $systemPrompt, $apiKey, string $thinking 
         ];
     }
 
-    throw new Exception('DeepSeek returned no answer (finish_reason: ' . ($data['choices'][0]['finish_reason'] ?? 'unknown') . ').');
+    $finish = $data['choices'][0]['finish_reason'] ?? 'unknown';
+
+    // Spent the whole budget reasoning (finish_reason=length, no answer yet). One retry
+    // with thinking off answers in ~3-7s; the next provider (Gemini) took ~28s on top
+    // of the ~37s already gone (2026-12-13 23:32 UTC, a 65s reply).
+    if ($finish === 'length' && $thinking !== 'off') {
+        $spent = $usage['completion_tokens'] ?? '?';
+        error_log("DeepSeek ran out reasoning (thinking {$thinking}, {$spent} tokens, {$attemptElapsed}s); retrying with thinking off");
+        $retry = callDeepSeekAPI($chatHistory, $systemPrompt, $apiKey, 'off');
+        $GLOBALS['chatAiUsage'] = "{$thinking} ran out at {$spent} tokens in {$attemptElapsed}s, retried off · "
+            . ($GLOBALS['chatAiUsage'] ?? '');
+        return $retry;
+    }
+
+    throw new Exception("DeepSeek empty reply (finish_reason {$finish})");
 }
 
 /**
@@ -695,7 +715,7 @@ function aiComplete(string $task, array $calls, ?callable $accept = null, ?strin
                 return ['provider' => $provider, 'response' => $response, 'value' => $value ?? $response, 'trail' => $trailText];
             }
         } catch (Throwable $e) {
-            $note = ' failed (' . substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 40) . ')';
+            $note = ' failed (' . substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 90) . ')';
             $errors[] = "$provider: " . $e->getMessage();
             error_log("AI [$task] $provider failed, trying next: " . $e->getMessage());
         }
