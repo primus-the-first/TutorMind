@@ -148,9 +148,9 @@ class PomodoroManager {
 // Markup: #recall-modal in tutor_mysql.php. Styles: tm-chat.css §11.
 // ============================================================
 const RECALL_MODE_LABELS = {
-    gentle:    'Gentle recall · pick the answer',
-    standard:  'Standard recall · a short answer',
-    challenge: 'Challenge · explain it in your own words'
+    gentle:    'Gentle recall: pick the answer',
+    standard:  'Standard recall: a short answer',
+    challenge: 'Challenge: explain it in your own words'
 };
 const RECALL_SUBMIT_LABEL = 'Check my answer';
 
@@ -1912,7 +1912,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 this.countdownEl.classList.add('paused');
             }
             if (this.countdownText) {
-                this.countdownText.textContent = 'Auto-send paused · Press Enter or Send now';
+                this.countdownText.textContent = 'Auto-send paused. Press Enter or Send now.';
             }
             if (this.statusEl) {
                 this.statusEl.textContent = 'Auto-send paused. Edit and press Send now.';

@@ -3530,7 +3530,7 @@ body:not(.dark-mode) .quick-start-overlay {
 }
 
 .quote-reference .quote-icon {
-  color: var(--primary);
+  color: var(--ds-accent-ink, var(--primary));
   font-size: 0.85rem;
   margin-top: 2px;
   flex-shrink: 0;

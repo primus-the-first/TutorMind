@@ -44,7 +44,7 @@
 .tm-widget-kind {
   font-family: "Funnel Display", "Outfit", sans-serif;
   font-size: 0.83rem;
-  color: var(--primary);
+  color: var(--ds-accent-ink, var(--primary));
   font-weight: 700;
   margin-bottom: 0.6rem;
   display: flex;

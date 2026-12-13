@@ -590,7 +590,7 @@
     // turn (detected from chat history) — it renders straight into the locked, correct
     // state instead of waiting for a tap, so re-visiting the conversation doesn't reset it.
     function buildCheck(data) {
-        var w = tmShell('Check · tap an answer', 'check');
+        var w = tmShell('Pick an answer', 'check');
         if (data.q) w.appendChild(tmQuestion(data.q));
         var opts = document.createElement('div');
         opts.className = 'tm-opts';
@@ -835,7 +835,7 @@
     // shape at draw time — the graph's node/edge positions are defined once, not
     // repeated per step.
     function buildSteps(data) {
-        var w = tmShell('Worked example · reveal step by step', 'steps');
+        var w = tmShell('Worked example, one step at a time', 'steps');
         if (data.q) w.appendChild(tmQuestion(data.q));
         var list = document.createElement('div');
         list.className = 'tm-steps';
@@ -1090,7 +1090,7 @@
     // position in data.path (mirrors tm-order's _correctIndex check), not by
     // graph adjacency, so the graph's edges stay purely illustrative/contextual.
     function buildPath(data, solvedDetail) {
-        var w = tmShell('Guide it · tap the next checkpoint', 'path');
+        var w = tmShell('Tap the next checkpoint', 'path');
         if (data.q) w.appendChild(tmQuestion(data.q));
 
         var graph = data.graph || {};
@@ -1334,7 +1334,7 @@
     };
 
     function buildGraph(data) {
-        var w = tmShell('Explore · drag the sliders', 'graph');
+        var w = tmShell('Drag the sliders to explore', 'graph');
         if (data.q) w.appendChild(tmQuestion(data.q));
 
         var fn = TEMPLATE_FNS[data.template];
@@ -1453,7 +1453,7 @@
     // it; `expected` stays a self-check, never auto-graded. solvedDetail restores
     // the handed-in code from an earlier turn.
     function buildCode(data, solvedDetail) {
-        var w = tmShell('Run it · JavaScript', 'code');
+        var w = tmShell('Run this JavaScript', 'code');
         if (data.q) w.appendChild(tmQuestion(data.q));
 
         var starterText = Array.isArray(data.starter) ? data.starter.join('\n') : String(data.starter || '');

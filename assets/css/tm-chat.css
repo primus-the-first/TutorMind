@@ -380,6 +380,10 @@ body.dark-mode .mobile-history-tray {
   border-color: var(--ds-line);
   color: var(--ds-ink);
 }
+/* Closed sheets wait just below the viewport, and their upward shadow
+   bled into view as a dark smudge over the bottom nav. */
+body .mobile-profile-sheet:not(.open),
+body .mobile-history-tray:not(.open) { box-shadow: none; }
 body .history-tray-header h3,
 body .profile-sheet-info h3 { font-family: var(--ds-font-display); color: var(--ds-ink); }
 body .profile-sheet-item,
