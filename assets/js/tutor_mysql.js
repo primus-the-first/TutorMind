@@ -643,7 +643,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const qb = open.getBoundingClientRect();
         const cb = composerBarEl.getBoundingClientRect();
         const view = chatMessages.getBoundingClientRect();
-        const top = qb.bottom + 6 - ab.top;
+        // Start below the reply's footer buttons, so the rung never cuts through them
+        const footer = open.closest('.message') && open.closest('.message').querySelector('.message-footer');
+        const startY = footer ? Math.max(qb.bottom, footer.getBoundingClientRect().bottom) : qb.bottom;
+        const top = startY + 6 - ab.top;
         const bottom = cb.top - 6 - ab.top;
         const visible = qb.bottom <= view.bottom + 1 && qb.top < view.bottom && top < bottom && bottom > 0;
         if (!visible) { rungEl.style.opacity = '0'; return; }
@@ -947,6 +950,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Open/answered question state + the dotted rung to the composer
         syncOpenQuestion();
+    }
+
+    // Plain text of a reply for copy / read-aloud: drops the footer buttons and
+    // the "Your turn" label, and keeps "Key idea:" as a spoken/copied prefix.
+    function replyPlainText(messageBubble) {
+        const clone = messageBubble.cloneNode(true);
+        clone.querySelectorAll('.message-footer, .tm-yourturn-label, .tm-keyidea > svg').forEach(function (el) { el.remove(); });
+        clone.querySelectorAll('.tm-keyidea-label').forEach(function (el) { el.textContent = 'Key idea: '; });
+        return clone.textContent.trim();
     }
 
     // --- Tutor presence: key idea, your turn, right-answer arch ---
@@ -1373,13 +1385,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const messageBubble = button.closest('.message-content');
         if (!messageBubble) return;
         
-        // Get the text content, excluding the footer buttons
-        const messageContent = messageBubble.cloneNode(true);
-        const footer = messageContent.querySelector('.message-footer');
-        if (footer) footer.remove();
-        
-        // Get plain text, stripping HTML
-        const text = messageContent.innerText.trim();
+        // Plain text, without the footer buttons or the "Your turn" label
+        const text = replyPlainText(messageBubble);
         
         if (text && window.VoiceManager) {
             // Update button to show it's playing
@@ -2634,12 +2641,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     async function handleReadAloud(button) {
         const messageBubble = button.closest('.message-content');
-        // Clone the node to manipulate it without affecting the display
-        const contentClone = messageBubble.cloneNode(true);
-        // Remove the button from the clone so its text isn't read
-        const footerClone = contentClone.querySelector('.message-footer');
-        if (footerClone) footerClone.remove();
-        const textToRead = contentClone.textContent.trim();
+        // Plain text, without the footer buttons or the "Your turn" label
+        const textToRead = replyPlainText(messageBubble);
 
         // If currently speaking, stop
         if (button.dataset.speaking === 'true') {
@@ -2761,12 +2764,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     function handleCopyClick(button) {
         const messageBubble = button.closest('.message-content');
         if (!messageBubble) return;
-        // Clone the node to avoid modifying the DOM
-        const contentClone = messageBubble.cloneNode(true);
-        // Remove the footer so buttons aren't copied
-        const footerClone = contentClone.querySelector('.message-footer');
-        if (footerClone) footerClone.remove();
-        const textToCopy = contentClone.textContent.trim();
+        // Plain text, without the footer buttons or the "Your turn" label
+        const textToCopy = replyPlainText(messageBubble);
 
         if (!textToCopy) return;
 
