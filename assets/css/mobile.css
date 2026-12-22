@@ -5,8 +5,8 @@
    ============================================================ */
 
 /* --- Section 1: CSS Variables ---
-   Bottom-nav and clearance variables are gone: the chat uses the one-column
-   layout in tm-chat.css §7 and phones have no bottom navigation. */
+   No bottom-nav clearance variables: the phone nav is a normal row under the
+   chat (tm-chat.css §7), so nothing has to make room for it. */
 
 @media (max-width: 768px) {
 
@@ -39,9 +39,8 @@
     }
 
     /* --- Section 3: Topbar, chat area, composer, nav ---
-       All moved to tm-chat.css: §3 owns the phone header (menu, title, chip,
-       timer, new chat), §7 owns the scrolling thread and normal-flow composer,
-       and the old bottom navigation bar was removed entirely. */
+       All moved to tm-chat.css: §3 owns the phone header (title, chip,
+       timer), §7 owns the scrolling thread, normal-flow composer and phone nav. */
 
     /* --- Section 8: Profile sheet (structural) ---
        Surface, colours, typography and controls are owned by tm-chat.css §5. */

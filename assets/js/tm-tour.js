@@ -32,8 +32,8 @@
               body: 'These three dots fill in as you connect an idea to something you know, build with it, and predict with it. The words beside them say which one to try next.' },
             { target: '#pomodoroTrigger', title: 'Study in focused bursts',
               body: 'Start a study timer. When it ends, one quick question checks what stuck.' },
-            { target: ['#user-account-trigger', '#mobileMenuBtn'], title: 'Help is always here',
-              body: 'Your profile menu has Settings, Personalization and Help. On a phone, open your chats, then tap your name at the bottom for the same menu. You can replay this tour from Help any time.',
+            { target: ['#user-account-trigger', '#mobileProfileBtn'], title: 'Help is always here',
+              body: 'Your profile menu has Settings, Personalization and Help. On a phone, tap Profile at the bottom. You can replay this tour from Help any time.',
               next: 'Start learning', finish: function () { var q = document.getElementById('question'); if (q) q.focus(); } }
         ],
         // For people who took the tour before they had a conversation (the dots

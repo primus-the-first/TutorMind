@@ -539,10 +539,6 @@ function tm_goal_icon($paths) {
                 : 'Ideas stick after three kinds of contact: connecting them to something you know, building with them, and predicting with them. ' . $chipNext;
         ?>
         <header class="main-chat-header">
-            <button type="button" class="tm-header-btn tm-header-menu" id="mobileMenuBtn" aria-label="Your chats">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-            </button>
-
             <h2 id="conversation-title" class="conversation-title" style="<?= $ssr_chat_active ? 'display:block' : 'display:none' ?>;"><?= htmlspecialchars($ssr_conversation_title) ?></h2>
 
             <div class="tm-contact-chip<?= $csMade === 3 ? ' tm-complete' : '' ?>"
@@ -612,9 +608,6 @@ function tm_goal_icon($paths) {
                     </div>
                 </div>
             </div>
-            <button type="button" class="tm-header-btn tm-header-new" id="mobileNewChatBtn" aria-label="New chat">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            </button>
         </header>
 
         <main id="chat-container" class="chat-content">
@@ -778,6 +771,26 @@ function tm_goal_icon($paths) {
         </script>
         
     </div>
+
+    <!-- Phone navigation: its own row under the chat, so it never covers the message box -->
+    <nav class="tm-phone-nav" aria-label="Main navigation">
+        <button type="button" id="mobileNewChatBtn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>New</span>
+        </button>
+        <button type="button" id="mobileMenuBtn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 3"/></svg>
+            <span>History</span>
+        </button>
+        <button type="button" id="mobileSettingsBtn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+            <span>Settings</span>
+        </button>
+        <button type="button" id="mobileProfileBtn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+            <span>Profile</span>
+        </button>
+    </nav>
 
     <!-- Voice mode — styled in tm-chat.css §12, driven by VoiceModeManager in
          tutor_mysql.js. The centrepiece is the logo's own bridge arch (logo-bridge.svg

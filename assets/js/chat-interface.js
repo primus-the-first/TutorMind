@@ -435,7 +435,7 @@ class TutorMindChat {
             }
         };
 
-        // --- Header menu button: opens the history tray ---
+        // --- Phone nav: History opens the history tray ---
         if (menuBtn && tray) {
             menuBtn.addEventListener('click', () => {
                 if (tray.classList.contains('open')) {
@@ -446,7 +446,7 @@ class TutorMindChat {
             });
         }
 
-        // --- Header new chat button: same in-place reset as #newChatBtn ---
+        // --- Phone nav: New is the same in-place reset as #newChatBtn ---
         if (newChatBtn) {
             newChatBtn.addEventListener('click', () => {
                 closeSheets(false);
@@ -473,9 +473,15 @@ class TutorMindChat {
             closeProfile.addEventListener('click', () => closeSheets(true));
         }
 
-        // --- Settings row in the profile sheet ---
-        if (profileSettings && profileSheet) {
-            profileSettings.addEventListener('click', () => {
+        // --- Phone nav: Profile opens the account sheet ---
+        const profileBtn = document.getElementById('mobileProfileBtn');
+        if (profileBtn && profileSheet) {
+            profileBtn.addEventListener('click', () => openSheet(profileSheet, profileBtn));
+        }
+
+        // --- Settings: in the phone nav and as a row in the profile sheet ---
+        [profileSettings, document.getElementById('mobileSettingsBtn')].forEach((btn) => {
+            btn?.addEventListener('click', () => {
                 closeSheets(false);
                 if (window.settingsManager && typeof window.settingsManager.open === 'function') {
                     window.settingsManager.open();
@@ -483,7 +489,7 @@ class TutorMindChat {
                     document.getElementById('open-settings-btn')?.click();
                 }
             });
-        }
+        });
 
         // --- Profile sheet dark mode toggle ---
         const profileDarkToggle = document.getElementById('profileSheetDarkMode');

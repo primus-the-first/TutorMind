@@ -348,21 +348,9 @@ body.dark-mode .conversation-title {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-body .tm-header-btn {
-  display: none;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ds-r-sm);
-  background: transparent;
-  color: var(--ds-ink-2);
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-}
-body .tm-header-btn:hover { background: var(--ds-tint); color: var(--ds-ink); }
+/* Phone navigation: a normal row under the chat (the body becomes a column on
+   phones), so it can never cover the message box. */
+.tm-phone-nav { display: none; }
 
 /* Progress chip: the arch stays, the words say what comes next */
 body .tm-contact-chip,
@@ -414,10 +402,9 @@ body .pomodoro-trigger-btn i { color: inherit; }
   body .main-chat-header,
   body.dark-mode .main-chat-header {
     min-height: calc(56px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
     gap: 2px;
   }
-  body .tm-header-btn { display: grid; }
   body .pomodoro-trigger-btn,
   body.dark-mode .pomodoro-trigger-btn { padding: 0 8px; }
 }
@@ -1025,6 +1012,40 @@ body.chat-empty .input-bar-area { margin-bottom: auto; }
   body .input-bar-area,
   body.dark-mode .input-bar-area { padding: 0 0 calc(14px + env(safe-area-inset-bottom, 0px)); }
 }
+@media (max-width: 768px) {
+  body.h-screen { flex-direction: column; }
+  body .main-chat-wrapper,
+  body.dark-mode .main-chat-wrapper { width: 100%; height: auto; }
+  body .input-bar-area,
+  body.dark-mode .input-bar-area { padding: 0 0 14px; }
+  .tm-phone-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: none;
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--ds-line);
+    background: var(--ds-surface);
+  }
+  .tm-phone-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px;
+    border: 0;
+    border-radius: var(--ds-r-sm);
+    background: transparent;
+    color: var(--ds-ink-2);
+    font: 500 0.75rem/1.2 var(--ds-font-body);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .tm-phone-nav button:hover,
+  .tm-phone-nav button:active { background: var(--ds-tint); color: var(--ds-accent-ink); }
+  .tm-phone-nav button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+}
 @media (max-width: 560px) {
   body .chat-content { gap: 24px; }
 }
@@ -1410,6 +1431,9 @@ body .copy-toast.toast-warning::before { content: '\26A0'; color: var(--tm-amber
 body .copy-toast.toast-info::before { content: '\2139'; color: var(--ds-accent-ink); font-size: 1rem; }
 @media (max-width: 900px) {
   body .copy-toast { bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 768px) {
+  body .copy-toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Editing a sent message: the bubble becomes a neutral card with a readable
