@@ -402,42 +402,59 @@ function buildSystemPrompt($learningLevel, $personalization_context, $contact_st
     // Only title + topic_key are listed here (not full payloads) to keep this
     // cheap as the library grows; the backend resolves the reference after
     // generation (see api/services/widget_library_service.php). Empty list =
-    // omit the section. The example comes from the first entry that has one;
-    // otherwise fall back to the old Dijkstra reference with no student line.
+    // omit the section. One example per kind (step-by-step lesson, curve to
+    // guess), from the first entry that has one; otherwise fall back to the old
+    // Dijkstra reference with no student line.
     $widget_library_section = '';
     $widget_library_table_row = '';
     if (!empty($widget_library_entries)) {
-        $example_entry = null;
+        $example_entries = [];
+        $items = '';
+        $curve_items = '';
         foreach ($widget_library_entries as $entry) {
-            if (!empty($entry['example']) && is_array($entry['example'])) {
-                $example_entry = $entry;
-                break;
+            $kind = $entry['kind'] ?? 'table';
+            if ($kind === 'curve') {
+                $curve_items .= "\n- {$entry['topic_key']}: {$entry['title']}. What it shows, for you only: {$entry['tutor']}";
+            } else {
+                $items .= "\n- {$entry['topic_key']}: {$entry['title']}";
+            }
+            if (!isset($example_entries[$kind]) && !empty($entry['example']) && is_array($entry['example'])) {
+                $example_entries[$kind] = $entry;
             }
         }
-        if ($example_entry !== null) {
+        krsort($example_entries); // the step-by-step lesson first, then the curve
+        $example_block = '';
+        foreach ($example_entries as $example_entry) {
             $ex = $example_entry['example'];
             $ref_json = json_encode(['key' => $example_entry['topic_key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $task_json = json_encode(['q' => $ex['ask'] ?? ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $example_block = 'This is what a good reply looks like. Student: "' . ($ex['student'] ?? '') . "\"\n\n"
+            $example_block .= ($example_block === '' ? 'This is what a good reply looks like.' : "\n\nAnother one.")
+                . ' Student: "' . ($ex['student'] ?? '') . "\"\n\n"
                 . ($ex['lead'] ?? '') . "\n\n"
                 . "```tm-ref\n{$ref_json}\n```\n\n"
                 . "```tm-task\n{$task_json}\n```";
-        } else {
+        }
+        if ($example_block === '') {
             $ref_json = json_encode(['key' => 'dijkstra-basic-graph-a-to-e'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $example_block = "This is what a good reply looks like.\n\n```tm-ref\n{$ref_json}\n```";
         }
-        $items = '';
-        foreach ($widget_library_entries as $entry) {
-            $items .= "\n- {$entry['topic_key']}: {$entry['title']}";
+        $curve_rules = '';
+        if ($curve_items !== '') {
+            $curve_rules = "\n\n**Curves to guess.** The student draws their own line first and only then sees the real one, so the guess has to be theirs:\n"
+                . "- Before the block and in your question, never describe the line's shape and never give any of its numbers.\n"
+                . "- End with a `tm-task` that asks why the line has that shape. They see your question once the real line is showing.\n"
+                . "- Their answer may end with a note in square brackets saying what they guessed. Start your reply from that guess: what did it assume?\n\n"
+                . "Available curves:{$curve_items}";
         }
         // "###", not "##": stripWidgetSectionForGroq() cuts up to the next "## " heading
         $widget_library_section = "\n\n### READY-MADE VISUALS\n\n"
-            . "These were made and checked by people. When the student asks about one of these topics, or you are about to explain it, **put its block in your reply instead of explaining the process yourself**. It takes the student through step by step and asks them to work parts of it out.\n\n"
+            . "These were made and checked by people. When the student asks about one of these topics, or you are about to explain it, **put its block in your reply instead of explaining the process yourself**. The student works parts of it out as they go.\n\n"
             . $example_block . "\n\n"
             . "- Only one or two sentences come before it, and they never give away its steps or answers.\n"
-            . "- Only for a real match with the list. For anything else, teach as usual; never invent a key.\n"
+            . "- Only for a real match with the list. The same idea in another setting is a match (they ask about a factory, the visual uses a bakery): use it and link the two in your lead-in. For anything else, teach as usual; never invent a key.\n"
             . "- Show each one once in a conversation, unless the student asks to see it again.\n\n"
-            . "Available:{$items}\n\n---";
+            . ($items !== '' ? "Available:{$items}" : '')
+            . $curve_rules . "\n\n---";
         $widget_library_table_row = "\n| Explain a topic that is in the ready-made list | its `tm-ref` block, then your question |";
     }
 

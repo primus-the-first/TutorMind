@@ -9,7 +9,8 @@
  *
  * Two sources, checked in this order:
  *   1. Lesson files in data/lessons/<key>.json. A lesson becomes a tm-player
- *      block with its compact JSON, minus the fields the browser doesn't need.
+ *      block (tm-curve when its "kind" is "curve") with its compact JSON, minus
+ *      the fields the browser doesn't need.
  *      Unchecked lessons are only served when the request is from localhost.
  *   2. The widget_library table (graph, steps, code, ...), as before.
  *
@@ -103,7 +104,9 @@ if (!function_exists('tmLessonList')) {
             $rows[] = [
                 'topic_key' => $key,
                 'title' => (string) ($data['topic'] ?? $key),
-                'kind' => 'lesson',
+                'kind' => ($data['kind'] ?? '') === 'curve' ? 'curve' : 'lesson',
+                // Facts the tutor needs to talk about a chart it can't see
+                'tutor' => (string) ($data['tutor'] ?? ''),
                 'example' => $data['example'] ?? null,
             ];
         }
@@ -120,6 +123,10 @@ if (!function_exists('resolveWidgetLibraryRefs')) {
     {
         $emitted = false;
         $allowUnchecked = tmLessonsAllowUnchecked();
+
+        // Only the server may produce these two. One written by the model itself
+        // would show made-up numbers in a card that looks checked.
+        $html = preg_replace('/<pre><code class="language-tm-(?:player|curve)">[\s\S]*?<\/code><\/pre>/', '', $html) ?? $html;
 
         return preg_replace_callback(
             '/<pre><code class="language-tm-ref">([\s\S]*?)<\/code><\/pre>/',
@@ -141,7 +148,9 @@ if (!function_exists('resolveWidgetLibraryRefs')) {
                 $lesson = tmLessonLoad($key, $allowUnchecked);
                 if ($lesson !== null) {
                     $payload = $lesson['data'];
-                    unset($payload['topic'], $payload['checked'], $payload['example']);
+                    $block = ($payload['kind'] ?? '') === 'curve' ? 'curve' : 'player';
+                    unset($payload['topic'], $payload['checked'], $payload['example'],
+                        $payload['tutor'], $payload['source'], $payload['kind']);
                     // Keep cast an object even if its keys ever look list-like.
                     if (isset($payload['cast']) && is_array($payload['cast'])) {
                         $payload['cast'] = (object) $payload['cast'];
@@ -152,7 +161,7 @@ if (!function_exists('resolveWidgetLibraryRefs')) {
                         return '';
                     }
                     $emitted = true;
-                    return '<pre><code class="language-tm-player">'
+                    return '<pre><code class="language-tm-' . $block . '">'
                         . htmlspecialchars($json, ENT_QUOTES, 'UTF-8')
                         . '</code></pre>';
                 }

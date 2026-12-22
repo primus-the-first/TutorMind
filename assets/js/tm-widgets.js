@@ -29,8 +29,9 @@
  * Standalone: with no init() it still renders; onReply/onReveal simply no-op.
  *
  * Widget types: chips, check, hints, steps, task, order, cloze, graph, code, path,
- * resume, and player (a ready-made lesson drawn by window.TMPlayer in tm-player.js;
- * a broken player spec is removed instead of falling back to raw JSON).
+ * resume, player (a ready-made lesson drawn by window.TMPlayer in tm-player.js) and
+ * curve (guess the line, window.TMCurve in tm-curve.js). A broken player or curve
+ * spec is removed instead of falling back to raw JSON.
  */
 (function () {
     'use strict';
@@ -65,7 +66,7 @@
         try {
             data = JSON.parse(code.textContent.trim());
         } catch (e) {
-            if (type === 'resume' || type === 'player') {
+            if (type === 'resume' || type === 'player' || type === 'curve') {
                 return { type: type, data: null, malformed: true };
             }
             console.warn('tm-widget: invalid JSON in', type, 'block — leaving as code', e);
@@ -965,7 +966,14 @@
                 ta.setAttribute('disabled', '');
                 // Silent: the answer is already shown in the widget, so the AI is
                 // pinged in the background without a redundant chat bubble.
-                answered(w, 'For the task "' + data.q + '", I answered: ' + val, '');
+                // A chart they drew on in this reply: tell the tutor what they guessed.
+                // extractSolvedTaskAnswer() in tutor_mysql.js takes the note off again.
+                // In focus the card has left the message, but its ghost still holds the place.
+                var home = focus && focus.widget === w ? focus.ghost : w;
+                var bubble = home.closest('.message-content');
+                var chart = bubble && bubble.querySelector('[data-tmc-told]');
+                var told = chart ? '\n\n[' + chart.getAttribute('data-tmc-told') + ']' : '';
+                answered(w, 'For the task "' + data.q + '", I answered: ' + val + told, '');
             });
         }
         box.appendChild(ta);
@@ -1717,6 +1725,7 @@
             case 'path':  return buildPath(spec.data, exercise);
             case 'resume': return buildResume(spec.data);
             case 'player': return window.TMPlayer ? window.TMPlayer.build(spec.data) : null;
+            case 'curve': return window.TMCurve ? window.TMCurve.build(spec.data) : null;
             default:      return null;
         }
     }
@@ -1737,13 +1746,13 @@
             var spec = parseTmSpec(pre);
             if (!spec) return;
             var target = pre.closest('.code-block') || pre;
-            if ((spec.type === 'resume' || spec.type === 'player') && (spec.malformed || !spec.data)) {
+            if ((spec.type === 'resume' || spec.type === 'player' || spec.type === 'curve') && (spec.malformed || !spec.data)) {
                 target.remove();
                 return;
             }
             var widget = buildTmWidget(spec, solved);
             if (!widget) {
-                if (spec.type === 'resume' || spec.type === 'player') target.remove();
+                if (spec.type === 'resume' || spec.type === 'player' || spec.type === 'curve') target.remove();
                 return;
             }
             target.replaceWith(widget);
@@ -1760,7 +1769,7 @@
             var spec = parseTmSpec(pre);
             if (!spec) return;
             var target = pre.closest('.code-block') || pre;
-            if ((spec.type === 'resume' || spec.type === 'player') && (spec.malformed || !spec.data)) {
+            if ((spec.type === 'resume' || spec.type === 'player' || spec.type === 'curve') && (spec.malformed || !spec.data)) {
                 target.remove();
                 return;
             }

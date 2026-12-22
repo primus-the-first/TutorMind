@@ -129,6 +129,7 @@ if (isset($_GET['conversation_id'])) {
     $convo_id = $_GET['conversation_id'];
     try {
         require_once 'vendor/autoload.php'; // Needed for Parsedown
+        require_once __DIR__ . '/api/services/widget_library_service.php';
         
         // Verify ownership
         $stmt = $pdo->prepare("SELECT title, context_data FROM conversations WHERE id = ? AND user_id = ?");
@@ -192,7 +193,8 @@ if (isset($_GET['conversation_id'])) {
                             continue 2;
                         }
                         if (preg_match('/^For the task "([\s\S]+?)", I answered: ([\s\S]+)$/us', $text, $echoMatch)) {
-                            $ssr_solved_tasks[$echoMatch[1]] = $echoMatch[2];
+                            // Without the note about a drawn guess (see extractSolvedTaskAnswer())
+                            $ssr_solved_tasks[$echoMatch[1]] = preg_replace('/\n\n\[On the chart I guessed [^\]\n]*\]$/', '', $echoMatch[2]);
                             continue 2;
                         }
                         if (preg_match('/^For the exercise "([\s\S]+?)", ([\s\S]+)$/us', $text, $echoMatch)) {
@@ -229,7 +231,8 @@ if (isset($_GET['conversation_id'])) {
                                 $partText = $part['text'];
                                 $html = $Parsedown->text(tmStripCorrectMarker($partText));
                                 if ($role !== 'user') {
-                                    $html = tmApplyReplyMarkers($partText, $html);
+                                    // Fill in ready-made visuals, as get_conversation does
+                                    $html = resolveWidgetLibraryRefs(tmApplyReplyMarkers($partText, $html), $pdo);
                                     if (preg_match('/^\s*\[\[correct\]\]/i', $partText)) {
                                         $isCorrect = true;
                                     }
@@ -367,6 +370,51 @@ function tm_goal_icon($paths) {
     
     <!-- MathJax Configuration -->
     <script>
+        // "$9.60 a loaf, not $3.00" is money, but MathJax reads it as a formula. A "$"
+        // before a digit only opens maths when the next "$" can close it: nothing but
+        // the formula right before it and no digit right after. Other ones are wrapped
+        // so MathJax skips them. Runs before every typeset, so old chats are covered too.
+        function tmGuardMoney(root) {
+            var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            var nodes = [];
+            while (walker.nextNode()) {
+                if (/\$\d/.test(walker.currentNode.data)
+                    && !walker.currentNode.parentElement.closest('pre, code, script, style, textarea, svg, mjx-container, .no-mathjax')) {
+                    nodes.push(walker.currentNode);
+                }
+            }
+            nodes.forEach(function (node) {
+                // MathJax reads on across line breaks, so look past them for the closing "$"
+                var after = '';
+                for (var n = node.nextSibling; n && (n.nodeType === 3 || n.nodeName === 'BR'); n = n.nextSibling) {
+                    after += n.nodeType === 3 ? n.data : '\n';
+                }
+                var text = node.data;
+                var all = text + after;
+                var money = [];
+                for (var i = 0; i < text.length; i++) {
+                    if (all[i] !== '$') continue;
+                    if (all[i + 1] === '$') {               // $$ display maths $$
+                        var shut = all.indexOf('$$', i + 2);
+                        i = shut < 0 ? i + 1 : shut + 1;
+                        continue;
+                    }
+                    if (all[i - 1] === '\\') continue;      // already escaped
+                    var next = all.indexOf('$', i + 1);
+                    var closes = next > 0 && /\S/.test(all[next - 1]) && !/\d/.test(all[next + 1] || '');
+                    if (/\d/.test(all[i + 1] || '') && !closes) money.push(i);
+                    else if (next > 0) i = next;            // a formula: carry on after it
+                }
+                for (var k = money.length - 1; k >= 0; k--) {
+                    var tail = node.splitText(money[k]);
+                    tail.splitText(1);
+                    var span = document.createElement('span');
+                    span.className = 'no-mathjax';
+                    tail.replaceWith(span);
+                    span.appendChild(tail);
+                }
+            });
+        }
         MathJax = {
             tex: {
                 inlineMath: [['$', '$'], ['\\(', '\\)']],
@@ -376,12 +424,20 @@ function tm_goal_icon($paths) {
             },
             options: {
                 ignoreHtmlClass: 'no-mathjax',
-                processHtmlClass: 'tex2jax_process'
+                processHtmlClass: 'tex2jax_process',
+                renderActions: {
+                    // 5: before MathJax looks for formulas (10)
+                    money: [5, function (doc) {
+                        (doc.options.elements || [document.body]).forEach(function (el) {
+                            if (el && el.nodeType === 1) tmGuardMoney(el);
+                        });
+                    }, function () {}]
+                }
             }
         };
     </script>
 
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
     
     <!-- Highlight.js for Syntax Highlighting (colours: tm-chat.css code blocks, not a hljs theme) -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -392,6 +448,7 @@ function tm_goal_icon($paths) {
     <link rel="stylesheet" href="assets/css/ui-overhaul.css?v=<?= filemtime('assets/css/ui-overhaul.css') ?>">
     <link rel="stylesheet" href="assets/css/tm-widgets.css?v=<?= filemtime('assets/css/tm-widgets.css') ?>">
     <link rel="stylesheet" href="assets/css/tm-player.css?v=<?= filemtime('assets/css/tm-player.css') ?>">
+    <link rel="stylesheet" href="assets/css/tm-curve.css?v=<?= filemtime('assets/css/tm-curve.css') ?>">
     <link rel="stylesheet" href="assets/css/mobile.css?v=<?= filemtime('assets/css/mobile.css') ?>">
     <link rel="stylesheet" href="assets/css/logo.css?v=<?= filemtime('assets/css/logo.css') ?>">
     <link rel="stylesheet" href="assets/css/settings.css?v=<?= filemtime('assets/css/settings.css') ?>" media="print" onload="this.media='all'">
@@ -941,6 +998,7 @@ function tm_goal_icon($paths) {
     <script src="assets/js/tm-tips.js?v=<?= filemtime('assets/js/tm-tips.js') ?>"></script>
     <script src="assets/js/tm-tour.js?v=<?= filemtime('assets/js/tm-tour.js') ?>"></script>
     <script src="assets/js/tm-player.js?v=<?= filemtime('assets/js/tm-player.js') ?>"></script>
+    <script src="assets/js/tm-curve.js?v=<?= filemtime('assets/js/tm-curve.js') ?>"></script>
     <script src="assets/js/tm-widgets.js?v=<?= filemtime('assets/js/tm-widgets.js') ?>"></script>
     <script src="assets/js/tutor_mysql.js?v=<?= filemtime('assets/js/tutor_mysql.js') ?>"></script>
     <script src="assets/js/review-handoff.js?v=<?= filemtime('assets/js/review-handoff.js') ?>"></script>

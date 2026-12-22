@@ -1,0 +1,64 @@
+{
+  "key": "yeast-growth",
+  "kind": "curve",
+  "checked": "",
+  "topic": "Population growth with a limit: how yeast grows in a closed jar (logistic growth, carrying capacity)",
+  "tutor": "Carlson, 1913: the yeast grows from about 10 to 119 in 5 hours, 351 by hour 8, 513 by hour 10, then slows and levels off near 662 by hour 18. It grows fastest around hours 7 to 9.",
+  "example": {
+    "student": "does yeast just keep doubling forever?",
+    "lead": "Here’s a real jar of it. You get the first five hours, and the rest is yours.",
+    "ask": "The jar never got smaller. So what do you think stopped the yeast?"
+  },
+  "title": "What happens to the yeast next?",
+  "about": "The amount of yeast in a jar over 18 hours",
+  "sub": "Carry the line on from hour 5 to hour 18.",
+  "after": "Measured every hour by T. Carlson, published in 1913.",
+  "note": "The amount is in the units used in the original study.",
+  "source": "T. Carlson, Biochemische Zeitschrift 57, 1913, p. 313, as listed at math.arizona.edu/~dsl/byeast.htm",
+  "x": {
+    "min": 0,
+    "max": 18,
+    "ticks": [0, 3, 6, 9, 12, 15, 18],
+    "label": "Hours",
+    "read": "Hour {x}"
+  },
+  "y": {
+    "max": 1200,
+    "ticks": [0, 300, 600, 900, 1200],
+    "label": "Amount of yeast",
+    "decimals": 0,
+    "round": 10,
+    "step": 50
+  },
+  "dots": true,
+  "given": [
+    [0, 9.6],
+    [1, 18.3],
+    [2, 29],
+    [3, 47.2],
+    [4, 71.1],
+    [5, 119.1]
+  ],
+  "real": [
+    [5, 119.1],
+    [6, 174.6],
+    [7, 257.3],
+    [8, 350.7],
+    [9, 441],
+    [10, 513.3],
+    [11, 559.7],
+    [12, 594.8],
+    [13, 629.4],
+    [14, 640.8],
+    [15, 651.1],
+    [16, 655.9],
+    [17, 659.6],
+    [18, 661.8]
+  ],
+  "check": {
+    "x": 18,
+    "near": 60,
+    "off": "By hour 18 your jar holds {guess}. The real one had levelled off at {real}.",
+    "close": "Very close. The real jar levelled off at {real}."
+  }
+}

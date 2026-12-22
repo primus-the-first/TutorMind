@@ -96,9 +96,12 @@ if (!function_exists('formatResponse')) {
             $text
         );
 
-        // Protect LaTeX expressions LAST (after all code is protected)
+        // Protect LaTeX expressions LAST (after all code is protected).
+        // "$5 or **$10**" is money, not a formula: a "$" before a digit is skipped when the
+        // next "$" follows a space or stands before a digit (same rule as tmGuardMoney()
+        // in tutor_mysql.php), so the Markdown between two prices still works.
         $text = preg_replace_callback(
-            '/\$\$([\s\S]*?)\$\$|\\\\\[([\s\S]*?)\\\\\]|\\\\\((.*?)\\\\\)|\$([^$]+?)\$/',
+            '/\$\$([\s\S]*?)\$\$|\\\\\[([\s\S]*?)\\\\\]|\\\\\((.*?)\\\\\)|\$(?!\d[^$]*(?:\s\$|\$\d))([^$]+?)\$/',
             function ($matches) use (&$protections, &$counter) {
                 $placeholder = 'XPROTECTX' . $counter . 'XPROTECTX';
                 // Store the original content, which includes the delimiters

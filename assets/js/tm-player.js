@@ -402,7 +402,7 @@
 
     function createPlayer(P) {
         var root = h('section', {
-            class: 'tm-widget tm-enter tmp',
+            class: 'tm-widget tm-enter tmp no-mathjax',
             'data-tm-kind': 'player',
             'data-tm-visual': '',
             'aria-label': P.title
@@ -950,6 +950,8 @@
         build: function (data) {
             var lesson = normalizeLesson(data);
             return lesson ? createPlayer(lesson) : null;
-        }
+        },
+        // Shared with tm-curve.js
+        dom: { h: h, s: s, clr: clr, clamp: clamp, reducedMotion: reducedMotion }
     };
 })();

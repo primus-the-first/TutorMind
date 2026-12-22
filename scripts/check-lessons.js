@@ -2,7 +2,9 @@
 'use strict';
 /**
  * Checks every lesson file in data/lessons/ (see
- * DESIGN-IS-2026-12-22/06-spec-lesson-player.md, "The lesson file").
+ * DESIGN-IS-2026-12-22/06-spec-lesson-player.md, "The lesson file"). A file
+ * with "kind": "curve" is a line to guess (tm-curve.js); without a kind it is a
+ * step-by-step lesson (tm-player.js).
  *
  * No dependencies. Exits 1 with readable messages when any lesson is broken;
  * an unchecked lesson is only a warning because it is still served on
@@ -22,6 +24,9 @@ const LIMIT_OPTION = 34;
 const LIMIT_NAME = 16;
 const LIMIT_SHORT = 10;
 const LIMIT_TITLE = 34;
+const LIMIT_CURVE_TITLE = 46;
+const LIMIT_CURVE_LINE = 130;
+const LIMIT_CURVE_RESULT = 90;
 
 const errors = [];
 const warnings = [];
@@ -202,13 +207,106 @@ function checkOptions(file, options, where, otherField) {
     }
 }
 
+// Points must rise in x and stay inside the axes. Returns true when usable.
+function checkPoints(file, where, points, least, data) {
+    if (!Array.isArray(points) || points.length < least) {
+        fail(file, where + ' must be an array of at least ' + least + ' point(s)');
+        return false;
+    }
+    let ok = true;
+    points.forEach(function (p, i) {
+        const at = where + '[' + i + ']';
+        if (!Array.isArray(p) || !isNumber(p[0]) || !isNumber(p[1]) || p.length > 3 || (p.length === 3 && !isNonEmptyString(p[2]))) {
+            fail(file, at + ' must be [x, y] or [x, y, "readout name"]');
+            ok = false;
+            return;
+        }
+        if (p[0] < data.x.min || p[0] > data.x.max) fail(file, at + ' x is outside the axis: ' + p[0]);
+        if (p[1] < 0 || p[1] > data.y.max) fail(file, at + ' y is outside the axis: ' + p[1]);
+        if (i > 0 && Array.isArray(points[i - 1]) && p[0] <= points[i - 1][0]) fail(file, at + ' x must be larger than the point before it');
+    });
+    return ok;
+}
+
+function checkCurve(file, data) {
+    ['tutor', 'source', 'sub', 'after'].forEach(function (field) {
+        if (data[field] !== undefined && !isNonEmptyString(data[field])) fail(file, '"' + field + '" must be a non-empty string');
+    });
+    ['sub', 'after', 'note'].forEach(function (field) {
+        checkLength(file, '"' + field + '"', data[field], LIMIT_CURVE_LINE);
+    });
+
+    const x = data.x || {};
+    const y = data.y || {};
+    if (!isNumber(x.min) || !isNumber(x.max) || x.max <= x.min) fail(file, 'x needs numbers "min" and "max", with max above min');
+    if (!isNonEmptyString(x.label)) fail(file, 'x.label must be a non-empty string');
+    if (!isString(x.read) || !x.read.includes('{x}')) fail(file, 'x.read must hold {x}');
+    if (!isNumber(y.max) || y.max <= 0) fail(file, 'y.max must be a number above 0');
+    if (!isNonEmptyString(y.label)) fail(file, 'y.label must be a non-empty string');
+    if (!Number.isInteger(y.decimals) || y.decimals < 0) fail(file, 'y.decimals must be a whole number');
+    ['round', 'step'].forEach(function (field) {
+        if (!isNumber(y[field]) || y[field] <= 0) fail(file, 'y.' + field + ' must be a number above 0');
+    });
+    ['before', 'after'].forEach(function (field) {
+        if (y[field] !== undefined && !isString(y[field])) fail(file, 'y.' + field + ' must be a string');
+    });
+    [['x', x, x.min], ['y', y, 0]].forEach(function (axis) {
+        const ticks = axis[1].ticks;
+        if (!Array.isArray(ticks) || ticks.length < 2 || !ticks.every(isNumber)) {
+            fail(file, axis[0] + '.ticks must be at least two numbers');
+        } else if (ticks.some(function (t) { return t < axis[2] || t > axis[1].max; })) {
+            fail(file, axis[0] + '.ticks must stay inside the axis');
+        }
+    });
+    if (typeof data.dots !== 'boolean') fail(file, '"dots" must be true (measured) or false (worked out)');
+    if (!isNumber(x.min) || !isNumber(x.max) || !isNumber(y.max)) return;
+
+    const givenOk = checkPoints(file, 'given', data.given, 1, data);
+    const realOk = checkPoints(file, 'real', data.real, 2, data);
+    if (!givenOk || !realOk) return;
+    const start = data.given[data.given.length - 1];
+    const first = data.real[0];
+    const last = data.real[data.real.length - 1];
+    if (first[0] !== start[0] || first[1] !== start[1]) fail(file, 'real must start at the last given point [' + start[0] + ', ' + start[1] + ']');
+    if (last[0] !== x.max) fail(file, 'real must end at x.max (' + x.max + '), it ends at ' + last[0]);
+
+    const inside = function (v) { return isNumber(v) && v >= first[0] && v <= last[0]; };
+    if (data.rows !== undefined && (!Array.isArray(data.rows) || data.rows.length < 2 || !data.rows.every(inside))) {
+        fail(file, '"rows" must be x values inside the real line');
+    }
+    const check = data.check;
+    if (!check || typeof check !== 'object' || Array.isArray(check)) {
+        fail(file, '"check" must be an object');
+    } else {
+        if (!inside(check.x) || check.x === first[0]) fail(file, 'check.x must be inside the real line, after its start');
+        if (!isNumber(check.near) || check.near <= 0) fail(file, 'check.near must be a number above 0');
+        if (!isString(check.off) || !check.off.includes('{guess}') || !check.off.includes('{real}')) fail(file, 'check.off must hold {guess} and {real}');
+        if (!isString(check.close) || !check.close.includes('{real}')) fail(file, 'check.close must hold {real}');
+        checkLength(file, 'check.off', check.off, LIMIT_CURVE_RESULT);
+        checkLength(file, 'check.close', check.close, LIMIT_CURVE_RESULT);
+    }
+
+    // An axis that stops just above the line's highest point gives the answer away
+    const top = Math.max.apply(null, data.real.slice(1).map(function (p) { return p[1]; }));
+    if (top > start[1] && top >= y.max * 0.85) {
+        warnings.push(file + ': the real line reaches ' + top + ' on an axis that ends at ' + y.max + '; leave more room above it, or the chart hints at the answer');
+    }
+}
+
 function checkLesson(file, data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
         fail(file, 'top level must be a JSON object');
         return;
     }
 
-    const required = ['key', 'topic', 'checked', 'example', 'title', 'about', 'note', 'cast', 'links', 'steps', 'end'];
+    if (data.kind !== undefined && data.kind !== 'curve') {
+        fail(file, '"kind" must be "curve" or left out (got ' + JSON.stringify(data.kind) + ')');
+        return;
+    }
+    const isCurve = data.kind === 'curve';
+    const required = ['key', 'topic', 'checked', 'example', 'title', 'about', 'note'].concat(isCurve
+        ? ['tutor', 'source', 'sub', 'after', 'x', 'y', 'given', 'real', 'check']
+        : ['cast', 'links', 'steps', 'end']);
     required.forEach(function (field) {
         if (data[field] === undefined) fail(file, 'missing required field "' + field + '"');
     });
@@ -236,7 +334,7 @@ function checkLesson(file, data) {
         if (!isNonEmptyString(data.title)) {
             fail(file, '"title" must be a non-empty string');
         } else {
-            checkLength(file, '"title"', data.title, LIMIT_TITLE);
+            checkLength(file, '"title"', data.title, isCurve ? LIMIT_CURVE_TITLE : LIMIT_TITLE);
         }
     }
     ['about', 'note'].forEach(function (field) {
@@ -254,6 +352,11 @@ function checkLesson(file, data) {
                 if (!isNonEmptyString(ex[field])) fail(file, '"example.' + field + '" must be a non-empty string');
             });
         }
+    }
+
+    if (isCurve) {
+        checkCurve(file, data);
+        return;
     }
 
     const castIds = new Set();

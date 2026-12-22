@@ -1,0 +1,170 @@
+/* =============================================================
+   TutorMind guess-the-curve card - tm-curve.css
+   Drawn by tm-curve.js. The card also carries .tmp, so its title,
+   buttons, note and focus ring come from tm-player.css; only the
+   chart is styled here. Colours are tokens, so it follows light
+   and dark by itself.
+   ============================================================= */
+.tm-widget.tmc {
+  --tmc-guess: var(--cta-hover);
+  --tmc-real: var(--ds-accent-ink);
+}
+.tm-widget.tmp.tmc .tmc-sub {
+  margin: 3px 0 8px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ds-ink-2);
+}
+.tm-widget.tmp.tmc .tmc-say {
+  margin: 10px 0 2px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ds-ink);
+}
+
+/* ---------- Chart ---------- */
+.tm-widget.tmc .tmc-plot {
+  position: relative;
+  min-height: 300px;
+  margin: 0 -4px;
+}
+/* pan-y: an up or down swipe on the chart scrolls the chat, only a sideways one draws */
+.tm-widget.tmc .tmc-plot svg {
+  display: block;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tm-widget.tmc:not([data-tmc-done]) .tmc-plot svg { cursor: crosshair; }
+.tm-widget.tmc .tmc-plot text {
+  font-family: var(--ds-font-body);
+  font-size: 13px;
+  font-weight: 400;
+  fill: var(--ds-ink-2);
+}
+.tm-widget.tmc .tmc-plot .tmc-num { font-variant-numeric: tabular-nums; }
+.tm-widget.tmc .tmc-plot .tmc-here { transition: opacity 0.2s; }
+.tm-widget.tmc .tmc-plot .tmc-key {
+  font-weight: 600;
+  fill: var(--ds-ink);
+  paint-order: stroke;
+  stroke: var(--ds-surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.tm-widget.tmc .tmc-grid { stroke: var(--ds-line); stroke-width: 1; }
+.tm-widget.tmc .tmc-hair { stroke: var(--ds-ink-2); stroke-width: 1; }
+.tm-widget.tmc .tmc-ref {
+  stroke: var(--ds-ink-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.tm-widget.tmc .tmc-zone { fill: var(--ds-tint); }
+.tm-widget.tmc .tmc-gap { fill: var(--ds-stage-raised); opacity: 0.7; }
+.tm-widget.tmc .tmc-line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tm-widget.tmc .tmc-guess { stroke: var(--tmc-guess); }
+.tm-widget.tmc .tmc-real { stroke: var(--tmc-real); }
+.tm-widget.tmc .tmc-dot { fill: var(--tmc-real); stroke: var(--ds-surface); stroke-width: 1.5; }
+.tm-widget.tmc .tmc-mark { stroke: var(--ds-surface); stroke-width: 2; }
+.tm-widget.tmc .tmc-mark-guess { fill: var(--tmc-guess); }
+.tm-widget.tmc .tmc-mark-real { fill: var(--tmc-real); }
+
+/* ---------- The pen: a 48px target around a small dot ---------- */
+.tm-widget.tmp.tmc .tmc-pen {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  touch-action: none;
+  cursor: grab;
+}
+.tm-widget.tmc .tmc-pen::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--ds-surface);
+  background: var(--tmc-guess);
+  box-shadow: 0 0 0 2px var(--tmc-guess);
+}
+.tm-widget.tmc .tmc-pen:active { cursor: grabbing; }
+.tm-widget.tmp.tmc .tmc-pen:focus-visible { outline-offset: -4px; }
+
+/* ---------- Readout and numbers ---------- */
+.tm-widget.tmc .tmc-tip {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  padding: 7px 10px;
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-ink);
+  color: var(--ds-surface);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tm-widget.tmc .tmc-tip b { font-weight: 600; color: inherit; }
+.tm-widget.tmc .tmc-tip i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.tm-widget.tmc .tmc-key-guess { background: var(--tmc-guess); }
+.tm-widget.tmc .tmc-key-real { background: var(--tmc-real); }
+.tm-widget.tmp.tmc .tmc-link {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ds-ink-2);
+  font: 400 0.9rem/1.2 var(--ds-font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tm-widget.tmp.tmc .tmc-link:hover { color: var(--ds-ink); }
+.tm-widget.tmp.tmc table.tmc-table {
+  display: table;
+  width: 100%;
+  margin: 6px 0 4px;
+  border: 0;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.tm-widget.tmp.tmc table.tmc-table th,
+.tm-widget.tmp.tmc table.tmc-table td {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--ds-line);
+  background: none;
+  color: var(--ds-ink);
+  font-weight: 400;
+  text-align: right;
+}
+.tm-widget.tmp.tmc table.tmc-table th { color: var(--ds-ink-2); font-weight: 500; }
+.tm-widget.tmp.tmc table.tmc-table th:first-child,
+.tm-widget.tmp.tmc table.tmc-table td:first-child { padding-left: 0; text-align: left; }
+
+/* The tutor's question asks why the line has its shape, so it waits until the
+   student has seen the real one. */
+.message-content:has(.tmc:not([data-tmc-done])) .tm-widget[data-tm-answerable]:not(.tm-solved) { display: none; }

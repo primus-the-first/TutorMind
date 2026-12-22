@@ -1,0 +1,53 @@
+{
+  "key": "forgetting-curve",
+  "kind": "curve",
+  "checked": "",
+  "topic": "The forgetting curve: how fast something you learned once fades (Ebbinghaus)",
+  "tutor": "Ebbinghaus, 1885, share of relearning time saved: 58% after 20 minutes, 44% after 1 hour, 36% after 9 hours, 34% after 1 day, 28% after 2 days, 25% after 6 days. Most of the loss is in the first hour, then it flattens.",
+  "example": {
+    "student": "if i learn something properly once, how long does it stay?",
+    "lead": "There’s a famous test of this. Put your own guess down before you see it.",
+    "ask": "When did he lose the most? So when would you go back over your notes?"
+  },
+  "title": "How much is left after you learn a list once?",
+  "about": "How much of a learned list is left over the next 6 days",
+  "sub": "You learn it perfectly, then never look at it again. Draw the next 6 days.",
+  "after": "Hermann Ebbinghaus tested himself in 1885. The dots are his results.",
+  "note": "“Still there” is the share of relearning time he saved. He used nonsense syllables, so your own notes may fade differently.",
+  "source": "Ebbinghaus 1885, as listed in Murre and Dros 2015, doi:10.1371/journal.pone.0120644",
+  "x": {
+    "min": 0,
+    "max": 6,
+    "ticks": [0, 1, 2, 3, 4, 5, 6],
+    "label": "Days since learning it",
+    "read": "{x} days later"
+  },
+  "y": {
+    "max": 100,
+    "ticks": [0, 25, 50, 75, 100],
+    "label": "Still there",
+    "after": "%",
+    "decimals": 0,
+    "round": 1,
+    "step": 5
+  },
+  "dots": true,
+  "given": [
+    [0, 100, "Just learned"]
+  ],
+  "real": [
+    [0, 100, "Just learned"],
+    [0.0139, 58.2, "20 minutes later"],
+    [0.0417, 44.2, "1 hour later"],
+    [0.375, 35.8, "9 hours later"],
+    [1, 33.7, "1 day later"],
+    [2, 27.8],
+    [6, 25.4]
+  ],
+  "check": {
+    "x": 1,
+    "near": 6,
+    "off": "After one day your line has {guess} left. Ebbinghaus had {real}.",
+    "close": "Very close. After one day he had {real} left."
+  }
+}

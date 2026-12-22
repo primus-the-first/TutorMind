@@ -548,7 +548,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     function extractSolvedTaskAnswer(text) {
         if (!text) return null;
         const m = /^For the task "([\s\S]+?)", I answered: ([\s\S]+)$/s.exec(text.trim());
-        return m ? { question: m[1], answer: m[2] } : null;
+        // The note tm-widgets.js adds about a drawn guess is for the tutor, not part of the answer
+        return m ? { question: m[1], answer: m[2].replace(/\n\n\[On the chart I guessed [^\]\n]*\]$/, '') } : null;
     }
     // tm-order / tm-cloze / tm-path / tm-code completions (question -> what the
     // student did). One shared echo shape, sent by tm-widgets.js answered().
@@ -1017,7 +1018,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // spoken/copied prefix.
     function replyPlainText(messageBubble) {
         const clone = messageBubble.cloneNode(true);
-        clone.querySelectorAll('.message-footer, .tm-yourturn-label, .tm-keyidea > svg, [data-tm-kind="player"], .tm-widget-kind, .tm-widget-lift, .tm-widget-review, .tm-check-btn').forEach(function (el) { el.remove(); });
+        clone.querySelectorAll('.message-footer, .tm-yourturn-label, .tm-keyidea > svg, [data-tm-kind="player"], [data-tm-kind="curve"], .tm-widget-kind, .tm-widget-lift, .tm-widget-review, .tm-check-btn').forEach(function (el) { el.remove(); });
         clone.querySelectorAll('.tm-keyidea-label').forEach(function (el) { el.textContent = 'Key idea: '; });
         return clone.textContent.trim();
     }
