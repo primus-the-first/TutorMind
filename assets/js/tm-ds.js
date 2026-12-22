@@ -249,6 +249,7 @@
     ground.receiveShadow = true;
     scene.add(ground);
 
+    var still = null; // the one frame drawn under reduced motion
     function resize() {
       var w = host.clientWidth, h = host.clientHeight;
       if (!w || !h) return;
@@ -259,6 +260,8 @@
       camera.position.copy(camBase).sub(look).multiplyScalar(k).add(look);
       camera.lookAt(look);
       camera.updateProjectionMatrix();
+      // setSize() clears the canvas, and no loop is running to draw it again
+      if (still) still();
     }
     resize();
     if ('ResizeObserver' in window) new ResizeObserver(resize).observe(host);
@@ -296,7 +299,10 @@
       approach: function (cur, target, dt, speed) {
         return reduceMotion ? target : cur + (target - cur) * (1 - Math.exp(-dt * speed));
       },
-      renderOnce: function (frame, t) { frame(t, 0); renderer.render(scene, camera); },
+      renderOnce: function (frame, t) {
+        still = function () { frame(t, 0); renderer.render(scene, camera); };
+        still();
+      },
       // fn(isDark) now and on every theme toggle, for materials that sit on
       // the (theme-following) stage colour rather than a brand colour
       onTheme: function (fn) {

@@ -29,18 +29,18 @@
             { target: '#voice-mode-trigger', title: 'Or just talk',
               body: 'Voice mode: say your question out loud and hear the answer.' },
             { target: '#contactChip', id: 'dots', title: 'Watch it stick',
-              body: 'These three dots fill in as you connect an idea to something you know, build with it, and predict with it. All three means it’s encoded.' },
+              body: 'These three dots fill in as you connect an idea to something you know, build with it, and predict with it. The words beside them say which one to try next.' },
             { target: '#pomodoroTrigger', title: 'Study in focused bursts',
               body: 'Start a study timer. When it ends, one quick question checks what stuck.' },
-            { target: ['#user-account-trigger', '#bottomNavProfile'], title: 'Help is always here',
-              body: 'Your profile menu has Settings, Personalization and Help. You can replay this tour from Help any time.',
+            { target: ['#user-account-trigger', '#mobileMenuBtn'], title: 'Help is always here',
+              body: 'Your profile menu has Settings, Personalization and Help. On a phone, open your chats, then tap your name at the bottom for the same menu. You can replay this tour from Help any time.',
               next: 'Start learning', finish: function () { var q = document.getElementById('question'); if (q) q.focus(); } }
         ],
         // For people who took the tour before they had a conversation (the dots
         // only show inside one): shown once, on a later visit, when they're there.
         dots: [
             { target: '#contactChip', id: 'dots', title: 'Watch it stick',
-              body: 'These three dots fill in as you connect an idea to something you know, build with it, and predict with it. All three means it’s encoded.',
+              body: 'These three dots fill in as you connect an idea to something you know, build with it, and predict with it. The words beside them say which one to try next.',
               next: 'Got it' }
         ]
     };

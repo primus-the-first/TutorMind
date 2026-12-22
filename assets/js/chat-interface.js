@@ -30,7 +30,7 @@ class TutorMindChat {
         this.setupMobileHandling();
         this.setupCognitiveLevelSelector();
         this.setupMobileNavSelector();
-        this.setupBottomNav();
+        this.setupMobileHeaderAndSheets();
         this.setupDesktopLevelDropdown();
     }
 
@@ -387,79 +387,101 @@ class TutorMindChat {
         // Icon removed
     }
 
-    /* ==================== BOTTOM NAV (Mobile) ==================== */
-    setupBottomNav() {
-        const historyBtn   = document.getElementById('bottomNavHistory');
-        const settingsBtn  = document.getElementById('bottomNavSettings');
-        const profileBtn   = document.getElementById('bottomNavProfile');
-        const tray         = document.getElementById('mobile-history-tray');
-        const closeTray    = document.getElementById('closeHistoryTray');
-        const profileSheet = document.getElementById('mobile-profile-sheet');
-        const closeProfile = document.getElementById('closeProfileSheet');
-        const overlay      = document.getElementById('mobile-sidebar-overlay');
+    /* ==================== MOBILE HEADER, TRAY & PROFILE SHEET ==================== */
+    setupMobileHeaderAndSheets() {
+        const menuBtn         = document.getElementById('mobileMenuBtn');
+        const newChatBtn      = document.getElementById('mobileNewChatBtn');
+        const tray            = document.getElementById('mobile-history-tray');
+        const closeTray       = document.getElementById('closeHistoryTray');
+        const trayAccount     = document.getElementById('trayAccountBtn');
+        const profileSheet    = document.getElementById('mobile-profile-sheet');
+        const closeProfile    = document.getElementById('closeProfileSheet');
+        const profileSettings = document.getElementById('profileSheetSettings');
+        const overlay         = document.getElementById('mobile-sidebar-overlay');
+        const desktopNewChat  = document.getElementById('newChatBtn');
 
-        if (!historyBtn && !profileBtn) return; // Not on mobile page
+        if (!tray && !profileSheet) return; // Not on the chat page
 
-        // --- New chat: same in-place reset as desktop's #newChatBtn, no page reload ---
-        // The link's href="chat" stays as the fallback: tutor_mysql.js only wires
-        // #newChatBtn once settings have loaded (window.loadConversation is set by
-        // that same init), so a tap before then still works — as a reload.
-        const newBtn = document.getElementById('bottomNavNew');
-        if (newBtn) {
-            newBtn.addEventListener('click', (e) => {
-                const desktopNewChat = document.getElementById('newChatBtn');
-                if (!desktopNewChat || typeof window.loadConversation !== 'function') return;
-                e.preventDefault();
-                tray?.classList.remove('open');
-                profileSheet?.classList.remove('open');
-                if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('active'); }
-                this._clearBottomNavActive();
-                desktopNewChat.click();
-                window.scrollTo(0, 0);
+        let activeOpener = null;
+
+        const showOverlay = () => {
+            if (!overlay) return;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('active');
+        };
+        const hideOverlay = () => {
+            if (!overlay) return;
+            overlay.classList.add('hidden');
+            overlay.classList.remove('active');
+        };
+        const openSheet = (sheet, opener) => {
+            if (!sheet) return;
+            tray?.classList.remove('open');
+            profileSheet?.classList.remove('open');
+            sheet.classList.add('open');
+            activeOpener = opener || null;
+            showOverlay();
+        };
+        const closeSheets = (restoreFocus) => {
+            const hadOpen = !!((tray && tray.classList.contains('open')) ||
+                               (profileSheet && profileSheet.classList.contains('open')));
+            tray?.classList.remove('open');
+            profileSheet?.classList.remove('open');
+            hideOverlay();
+            const target = activeOpener;
+            activeOpener = null;
+            if (restoreFocus && hadOpen && target && document.contains(target) && target.getClientRects().length) {
+                target.focus({ preventScroll: true });
+            }
+        };
+
+        // --- Header menu button: opens the history tray ---
+        if (menuBtn && tray) {
+            menuBtn.addEventListener('click', () => {
+                if (tray.classList.contains('open')) {
+                    closeSheets(true);
+                } else {
+                    openSheet(tray, menuBtn);
+                }
             });
         }
 
-        // --- History button ---
-        if (historyBtn && tray) {
-            historyBtn.addEventListener('click', () => {
-                tray.classList.add('open');
-                if (overlay) { overlay.classList.remove('hidden'); overlay.classList.add('active'); }
-                this._setBottomNavActive('bottomNavHistory');
+        // --- Header new chat button: same in-place reset as #newChatBtn ---
+        if (newChatBtn) {
+            newChatBtn.addEventListener('click', () => {
+                closeSheets(false);
+                if (desktopNewChat) desktopNewChat.click();
+                window.scrollTo(0, 0);
             });
         }
 
         // --- Close history tray ---
         if (closeTray && tray) {
-            closeTray.addEventListener('click', () => {
-                tray.classList.remove('open');
-                if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('active'); }
-                this._clearBottomNavActive();
-            });
+            closeTray.addEventListener('click', () => closeSheets(true));
         }
 
-
-        // --- Profile button ---
-        if (profileBtn && profileSheet) {
-            profileBtn.addEventListener('click', () => {
-                profileSheet.classList.add('open');
-                if (overlay) { overlay.classList.remove('hidden'); overlay.classList.add('active'); }
-                this._setBottomNavActive('bottomNavProfile');
+        // --- Tray account row: opens the profile sheet ---
+        if (trayAccount && profileSheet) {
+            trayAccount.addEventListener('click', () => {
+                const returnTo = activeOpener || menuBtn || trayAccount;
+                openSheet(profileSheet, returnTo);
             });
         }
 
         // --- Close profile sheet ---
         if (closeProfile && profileSheet) {
-            closeProfile.addEventListener('click', () => {
-                profileSheet.classList.remove('open');
-                if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('active'); }
-                this._clearBottomNavActive();
-            });
+            closeProfile.addEventListener('click', () => closeSheets(true));
         }
 
-        // --- Settings button ---
-        if (settingsBtn) {
-            settingsBtn.addEventListener('click', () => {
-                document.getElementById('open-settings-btn')?.click();
+        // --- Settings row in the profile sheet ---
+        if (profileSettings && profileSheet) {
+            profileSettings.addEventListener('click', () => {
+                closeSheets(false);
+                if (window.settingsManager && typeof window.settingsManager.open === 'function') {
+                    window.settingsManager.open();
+                } else {
+                    document.getElementById('open-settings-btn')?.click();
+                }
             });
         }
 
@@ -476,23 +498,17 @@ class TutorMindChat {
 
         // --- Unified overlay close (closes both sheets) ---
         if (overlay) {
-            overlay.addEventListener('click', () => {
-                document.getElementById('mobile-history-tray')?.classList.remove('open');
-                document.getElementById('mobile-profile-sheet')?.classList.remove('open');
-                overlay.classList.add('hidden');
-                overlay.classList.remove('active');
-                this._clearBottomNavActive();
-            });
+            overlay.addEventListener('click', () => closeSheets(true));
         }
-    }
 
-    _setBottomNavActive(id) {
-        this._clearBottomNavActive();
-        document.getElementById(id)?.classList.add('active');
-    }
-
-    _clearBottomNavActive() {
-        document.querySelectorAll('.bottom-nav-item').forEach(item => item.classList.remove('active'));
+        // --- Escape closes the open sheet and returns focus ---
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const openSheetEl = document.querySelector('#mobile-history-tray.open, #mobile-profile-sheet.open');
+            if (!openSheetEl) return;
+            e.preventDefault();
+            closeSheets(true);
+        });
     }
 
     /* ==================== SIDEBAR ==================== */

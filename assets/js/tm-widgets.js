@@ -163,10 +163,10 @@
         }
     }
 
-    // In the chat an answerable question is only ever a one-line row (tm-min):
-    // a stub while it waits ("Answer"), then a summary of what was asked once
-    // it's answered. It opens as a card only in focus; a summary can be
-    // expanded to look back at the verdict.
+    // In the chat an answerable question is a compact strip (tm-min): the title
+    // line, the question itself (two lines at most), then the button. A waiting
+    // question opens in focus with "Answer"; an answered one shrinks to its
+    // question with a tick and "Review", which expands the verdict in place.
     function makeLiftable(w) {
         var kind = w.querySelector('.tm-widget-kind');
         if (!kind) return;
@@ -181,7 +181,6 @@
             e.stopPropagation();
             if (focus && focus.widget === w) userDock(focus); else lift(w);
         });
-        kind.appendChild(btn);
 
         // What an answered row offers: it opens back up to the answer and verdict
         var review = document.createElement('span');
@@ -189,6 +188,7 @@
         review.setAttribute('aria-hidden', 'true');
         review.textContent = 'Review';
         w.appendChild(review);
+        w.appendChild(btn);
 
         // The whole row is the control: a waiting question opens in focus, an
         // answered one expands or folds back up in place.
@@ -211,6 +211,31 @@
             e.preventDefault();
             activate();
         });
+    }
+
+    // The collapsed row's height depends on how many lines its question wraps
+    // to, so measure a hidden copy in its landed (tm-min) state before docking
+    // the card into it. Never assume a fixed row height.
+    function measureMinRow(w, width) {
+        var clone = w.cloneNode(true);
+        clone.removeAttribute('id');
+        Array.prototype.forEach.call(clone.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
+        clone.classList.remove('tm-lifted', 'tm-landing', 'tm-enter', 'tm-beckon');
+        clone.classList.add('tm-min');
+        clone.setAttribute('aria-hidden', 'true');
+        clone.removeAttribute('data-tm-answerable');
+        Array.prototype.forEach.call(clone.querySelectorAll('button, input, textarea, select, a, [tabindex], [role]'), function (el) {
+            el.setAttribute('tabindex', '-1');
+            el.removeAttribute('id');
+        });
+        var probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;z-index:-1;';
+        probe.style.width = (width || w.getBoundingClientRect().width || 320) + 'px';
+        probe.appendChild(clone);
+        document.body.appendChild(probe);
+        var h = clone.getBoundingClientRect().height;
+        probe.remove();
+        return h || 64;
     }
 
     // Re-inserting an element restarts its CSS animations, so before the card
@@ -260,7 +285,7 @@
         document.body.appendChild(root);
         document.documentElement.classList.add('tm-focus-open');
 
-        var f = { root: root, scrim: scrim, stage: stage, widget: w, ghost: ghost, minH: from.height,
+        var f = { root: root, scrim: scrim, stage: stage, widget: w, ghost: ghost, minH: from.height, ghostWidth: from.width,
                   answeredAt: 0, readMs: 0, wait: null, docked: null, auto: !!auto };
         f.onKey = function (e) { onFocusKey(e, f); };
         document.addEventListener('keydown', f.onKey, true);
@@ -371,7 +396,12 @@
 
         freezeAnimations(w);
         f.stage.scrollTop = 0;
-        ghost.style.height = f.minH + 'px';   // it lands as the one-line row it left from
+        // The row may have changed while the card was open (a question answered),
+        // so measure what it will actually land as.
+        var landW = ghost.getBoundingClientRect().width || f.ghostWidth;
+        var landH = measureMinRow(w, landW);
+        f.minH = landH;
+        ghost.style.height = landH + 'px';
         ghost.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 
         if (reducedMotion()) {

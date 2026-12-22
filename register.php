@@ -84,6 +84,8 @@ $google_login_uri = "$protocol://$host$scriptDir/auth_mysql.php";
                     <svg class="ds-i"><use href="#i-alert"/></svg><span></span>
                 </div>
 
+                <p class="ds-muted" id="home-question" hidden style="margin:0;font-size:0.95rem">We'll bring your question along: <span id="home-question-text"></span></p>
+
                 <form id="registerForm" action="auth_mysql" method="POST" style="display:grid;gap:16px" novalidate>
                     <input type="hidden" name="csrf_token" id="csrf_token" value="">
 
@@ -195,12 +197,33 @@ $google_login_uri = "$protocol://$host$scriptDir/auth_mysql.php";
                 togglePassword.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye');
             });
 
-            // URL errors (e.g. from Google redirect)
+            // URL errors (e.g. from Google redirect) and the homepage question (?q=)
             var urlParams = new URLSearchParams(window.location.search);
             var errorMsg = urlParams.get('error');
             if (errorMsg) {
                 showError(decodeURIComponent(errorMsg));
-                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+            var homeQuestion = '';
+            try { homeQuestion = sessionStorage.getItem('tm_home_question') || ''; } catch (e) {}
+            var qParam = urlParams.get('q');
+            if (qParam !== null) {
+                var qText = qParam.trim().slice(0, 500);
+                if (qText) {
+                    homeQuestion = qText;
+                    try { sessionStorage.setItem('tm_home_question', qText); } catch (e) {}
+                }
+            }
+            if (errorMsg || qParam !== null) {
+                urlParams.delete('error');
+                urlParams.delete('q');
+                var rest = urlParams.toString();
+                window.history.replaceState({}, document.title, window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+            }
+            var homeQuestionEl = document.getElementById('home-question');
+            if (homeQuestion && homeQuestionEl) {
+                var shortQuestion = homeQuestion.length > 90 ? homeQuestion.slice(0, 90) + '…' : homeQuestion;
+                document.getElementById('home-question-text').textContent = shortQuestion;
+                homeQuestionEl.hidden = false;
             }
 
             // Same rules as register.php

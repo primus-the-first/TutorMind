@@ -18,6 +18,8 @@ require_once 'includes/webpush_config.php';
 require_once 'includes/illustrations.php';
 // Reply markers ([[correct]] → hidden flag) and the shared markdown formatter
 require_once __DIR__ . '/api/services/response_formatter.php';
+// Unanswered closing questions (start page + history dots)
+require_once __DIR__ . '/api/services/open_question.php';
 
 try {
     $vapidPublicKey = getWebPushConfig()['vapid_public_key'];
@@ -286,31 +288,43 @@ if (isset($_GET['conversation_id'])) {
 
 // --- Server-Side Rendering of Chat History ---
 $ssr_history_html = '';
-$ssr_continue_card = null;
+$history = [];
+$open_questions = [];
+$awaiting_ids = [];
+$start_mode = 'fresh';
+$open_main = null;
+$open_others = [];
+$ssr_chat_awaiting = false;
 try {
     $stmt = $pdo->prepare("SELECT id, title, progress, context_data FROM conversations WHERE user_id = ? ORDER BY updated_at DESC");
     $stmt->execute([$user_id]);
     $history = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // "Continue last session" card on the idle welcome screen — most recent
-    // conversation, same topic-decode pattern used above for contactState.
-    if (!empty($history)) {
-        $mostRecent = $history[0];
-        $mostRecentCtx = json_decode($mostRecent['context_data'] ?? '{}', true) ?: [];
-        $ssr_continue_card = [
-            'id' => $mostRecent['id'],
-            'label' => !empty($mostRecentCtx['topic']) ? $mostRecentCtx['topic'] : $mostRecent['title'],
-            'progress' => max(0, min(100, (int)($mostRecent['progress'] ?? 0))),
-        ];
+    // Open questions: unanswered closing question of a recent chat. Used by the
+    // start page (open mode) and by the amber dot in the history list.
+    $open_questions = $user_id ? tmOpenQuestions($pdo, (int) $user_id) : [];
+    foreach ($open_questions as $openRow) {
+        $awaiting_ids[(int) $openRow['id']] = true;
     }
+    $start_mode = (!$ssr_chat_active && !empty($open_questions)) ? 'open' : 'fresh';
+    $open_main = $open_questions[0] ?? null;
+    $open_others = array_slice($open_questions, 1, 2);
+    $ssr_chat_awaiting = $ssr_chat_active && isset($convo_id) && isset($awaiting_ids[(int) $convo_id]);
 
     foreach ($history as $convo) {
-        $activeClass = (isset($convo_id) && $convo_id == $convo['id']) ? 'active' : '';
+        $convoId = (int) $convo['id'];
+        $convoTitle = (string) $convo['title'];
+        $isActive = isset($convo_id) && (int) $convo_id === $convoId;
+        $isAwaiting = isset($awaiting_ids[$convoId]);
+        $titleArg = json_encode($convoTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
         $ssr_history_html .= '
-        <div class="history-item flex justify-between items-center">
-            <a href="chat/' . $convo['id'] . '" class="flex-1 truncate ' . $activeClass . '" title="' . htmlspecialchars($convo['title']) . '" data-conversation-id="' . $convo['id'] . '" onclick="event.preventDefault(); loadConversation(' . $convo['id'] . ');">' . htmlspecialchars($convo['title']) . '</a>
-            <button class="edit-btn text-gray-400 hover:text-white ml-2" title="Rename" onclick="event.stopPropagation(); enableRename(this.parentNode, ' . $convo['id'] . ', \'' . htmlspecialchars($convo['title'], ENT_QUOTES) . '\')"><i class="fas fa-pencil-alt"></i></button>
-            <button class="delete-btn text-gray-400 hover:text-white ml-2" title="Delete" onclick="event.stopPropagation(); deleteConversation(' . $convo['id'] . ')"><i class="fas fa-trash-alt"></i></button>
+        <div class="history-item">
+            <a href="chat/' . $convoId . '" class="history-link' . ($isActive ? ' active' : '') . '" title="' . htmlspecialchars($convoTitle) . '" data-conversation-id="' . $convoId . '"' . ($isActive ? ' aria-current="page"' : '') . ' onclick="event.preventDefault(); loadConversation(' . $convoId . ');">
+                <span class="tm-history-title">' . htmlspecialchars($convoTitle) . '</span>'
+                . ($isAwaiting ? '<span class="tm-wait-dot" title="Waiting for your answer"><span class="sr-only">Waiting for your answer</span></span>' : '') . '
+            </a>
+            <button type="button" class="edit-btn" title="Rename" aria-label="Rename ' . htmlspecialchars($convoTitle) . '" onclick="event.stopPropagation(); enableRename(this.parentNode, ' . $convoId . ', ' . $titleArg . ')"><i class="fas fa-pencil-alt" aria-hidden="true"></i></button>
+            <button type="button" class="delete-btn" title="Delete" aria-label="Delete ' . htmlspecialchars($convoTitle) . '" onclick="event.stopPropagation(); deleteConversation(' . $convoId . ')"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
         </div>';
     }
 } catch (Exception $e) {
@@ -389,7 +403,7 @@ function tm_goal_icon($paths) {
     <script src="assets/js/tm-csrf.js?v=<?= filemtime('assets/js/tm-csrf.js') ?>"></script>
     <script src="assets/js/tm-loader.js?v=<?= filemtime('assets/js/tm-loader.js') ?>"></script>
 </head>
-<body class="flex h-screen <?= $ssr_chat_active ? '' : 'chat-empty' ?> <?= $user_dark_mode ? 'dark-mode' : '' ?>">
+<body class="flex h-screen <?= $ssr_chat_active ? '' : 'chat-empty' ?> <?= $ssr_chat_awaiting ? 'tm-awaiting' : '' ?> <?= $user_dark_mode ? 'dark-mode' : '' ?>" data-start="<?= htmlspecialchars($start_mode) ?>"<?= $open_main ? ' data-open-conversation="' . (int) $open_main['id'] . '"' : '' ?>>
     <!-- Unified Theme Script -->
     <script>
         (function() {
@@ -435,19 +449,21 @@ function tm_goal_icon($paths) {
             </button>
         </div>
 
-        <h3 class="sidebar-section-title">Recent chats</h3>
+        <h3 class="sidebar-section-title">Your chats</h3>
         
         <nav id="chat-history-container" class="chat-history">
             <?php if (empty($history)): ?>
-        <div style="text-align:center; padding: 2rem; color: var(--text-secondary);">
-            <div style="width: 44px; margin: 0 auto 1rem; filter: drop-shadow(0 4px 6px rgba(26,22,37,0.15));"><?= render_illustration('empty-states/chat-history-empty') ?></div>
-            <p style="font-weight: 600; margin-bottom: 0.5rem;">No conversations yet</p>
-            <p style="font-size: 0.875rem;">Start a new chat to begin learning!</p>
+        <div class="history-empty">
+            <div class="history-empty-ill" aria-hidden="true"><?= render_illustration('empty-states/chat-history-empty') ?></div>
+            <p class="history-empty-title">No conversations yet</p>
+            <p class="history-empty-sub">Start a new chat to begin learning!</p>
         </div>
         <?php else: ?>
         <?= $ssr_history_html ?>
         <?php endif; ?>
         </nav>
+
+        <p class="tm-wait-key"<?= empty($awaiting_ids) ? ' hidden' : '' ?>><i aria-hidden="true"></i>Waiting for your answer</p>
         
         <!-- User Profile Section -->
         <div id="user-account-dropdown" class="user-profile">
@@ -479,7 +495,6 @@ function tm_goal_icon($paths) {
                 <nav class="user-menu-nav">
                     <a href="dashboard.php"><i class="fas fa-chart-line"></i> Dashboard</a>
                     <a href="group_study.php"><i class="fas fa-users"></i> Group Study</a>
-                    <a href="#"><i class="fas fa-star"></i> Upgrade plan</a>
                     <a href="#" id="open-personalization-btn"><i class="fas fa-user-edit"></i> Personalization</a>
                     <a href="#" id="open-settings-btn"><i class="fas fa-cog"></i> Settings</a>
                     <a href="#" id="open-feedback-btn"><i class="fas fa-comment-dots"></i> Send Feedback</a>
@@ -501,135 +516,134 @@ function tm_goal_icon($paths) {
     <!-- Main Chat Area -->
     <div class="main-chat-wrapper">
         <?php include __DIR__ . '/includes/chat_backdrop.php'; ?>
-        <header class="main-chat-header" style="justify-content: space-between;">
-            <div class="header-left" style="display: flex; align-items: center; flex: 1;">
-                <!-- Mobile nav moved to bottom nav bar (see #mobileBottomNav below) -->
+        <?php
+            $csA = !empty($ssr_contact_state['analogy']);
+            $csB = !empty($ssr_contact_state['build']);
+            $csP = !empty($ssr_contact_state['predict']);
+            $csMade = (int)$csA + (int)$csB + (int)$csP;
+            if (!$csA) {
+                $chipLabel = 'Next: connect it';
+                $chipNext = 'Next: connect it.';
+            } elseif (!$csB) {
+                $chipLabel = 'Next: build with it';
+                $chipNext = 'Next: build with it.';
+            } elseif (!$csP) {
+                $chipLabel = 'Next: make a prediction';
+                $chipNext = 'Next: make a prediction.';
+            } else {
+                $chipLabel = 'All three done';
+                $chipNext = '';
+            }
+            $chipTip = $csMade === 3
+                ? 'All three contacts made: you connected this to something you knew, built with it, and predicted with it. That combination is what moves an idea into long-term memory.'
+                : 'Ideas stick after three kinds of contact: connecting them to something you know, building with them, and predicting with them. ' . $chipNext;
+        ?>
+        <header class="main-chat-header">
+            <button type="button" class="tm-header-btn tm-header-menu" id="mobileMenuBtn" aria-label="Your chats">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+            </button>
 
-                <a href="index" class="header-logo-link" aria-label="TutorMind home">
-                    <img src="assets/logo-bridge.svg" alt="" aria-hidden="true" style="width:28px;height:28px;display:block;">
-                </a>
+            <h2 id="conversation-title" class="conversation-title" style="<?= $ssr_chat_active ? 'display:block' : 'display:none' ?>;"><?= htmlspecialchars($ssr_conversation_title) ?></h2>
 
-                <h2 id="conversation-title" class="conversation-title" style="<?= $ssr_chat_active ? 'display:block' : 'display:none' ?>;"><?= htmlspecialchars($ssr_conversation_title) ?></h2>
+            <div class="tm-contact-chip<?= $csMade === 3 ? ' tm-complete' : '' ?>"
+                 id="contactChip"
+                 style="<?= $ssr_chat_active ? '' : 'display:none' ?>"
+                 tabindex="0"
+                 role="img"
+                 aria-label="Learning progress: <?= htmlspecialchars($chipLabel) ?>"
+                 data-tip-help="three-dots"
+                 data-tip="<?= htmlspecialchars($chipTip) ?>">
+                <svg class="tm-contact-arch" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+                    <path class="tm-arch-track" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30"/>
+                    <path class="tm-arch-seg tm-arch-l<?= ($csA && $csB) ? ' tm-lit' : '' ?>" pathLength="100" d="M6 30 C 6 20, 14 12, 20 12"/>
+                    <path class="tm-arch-seg tm-arch-r<?= ($csB && $csP) ? ' tm-lit' : '' ?>" pathLength="100" d="M20 12 C 26 12, 34 20, 34 30"/>
+                    <circle class="tm-contact-dot<?= $csA ? ' tm-filled' : '' ?>" data-contact="analogy" cx="6" cy="30" r="2.8"/>
+                    <circle class="tm-contact-dot<?= $csB ? ' tm-filled' : '' ?>" data-contact="build" cx="20" cy="8" r="3.4"/>
+                    <circle class="tm-contact-dot<?= $csP ? ' tm-filled' : '' ?>" data-contact="predict" cx="34" cy="30" r="2.8"/>
+                </svg>
+                <span class="tm-contact-label" id="contactChipLabel"><?= htmlspecialchars($chipLabel) ?></span>
             </div>
-
-            <!-- Empty Center -->
-            <div class="header-center" style="display: flex; justify-content: center; flex: 1;">
-            </div>
-
-            <!-- Pomodoro Timer Widget and Dark Mode Toggle -->
-            <div class="header-right" style="display: flex; justify-content: flex-end; flex: 1; align-items: center;">
-                <?php
-                    $csA = !empty($ssr_contact_state['analogy']);
-                    $csB = !empty($ssr_contact_state['build']);
-                    $csP = !empty($ssr_contact_state['predict']);
-                    $csMade = (int)$csA + (int)$csB + (int)$csP;
-                ?>
-                <div class="tm-contact-chip<?= $csMade === 3 ? ' tm-complete' : '' ?>"
-                     id="contactChip"
-                     style="<?= $ssr_chat_active ? '' : 'display:none' ?>"
-                     tabindex="0"
-                     role="img"
-                     aria-label="Learning progress: <?= $csMade ?> of 3 contacts made"
-                     data-tip-help="three-dots"
-                     data-tip="<?= $csMade === 3
-                        ? 'All three contacts made: you connected this to something you knew, built with it, and predicted with it. That combination is what moves an idea into long-term memory.'
-                        : 'Ideas stick after three kinds of contact: connecting them to something you know, building with them, and predicting with them. ' . $csMade . ' of 3 so far in this chat.' ?>">
-                    <svg class="tm-contact-arch" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-                        <path class="tm-arch-track" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30"/>
-                        <path class="tm-arch-seg tm-arch-l<?= ($csA && $csB) ? ' tm-lit' : '' ?>" pathLength="100" d="M6 30 C 6 20, 14 12, 20 12"/>
-                        <path class="tm-arch-seg tm-arch-r<?= ($csB && $csP) ? ' tm-lit' : '' ?>" pathLength="100" d="M20 12 C 26 12, 34 20, 34 30"/>
-                        <circle class="tm-contact-dot<?= $csA ? ' tm-filled' : '' ?>" data-contact="analogy" cx="6" cy="30" r="2.8"/>
-                        <circle class="tm-contact-dot<?= $csB ? ' tm-filled' : '' ?>" data-contact="build" cx="20" cy="8" r="3.4"/>
-                        <circle class="tm-contact-dot<?= $csP ? ' tm-filled' : '' ?>" data-contact="predict" cx="34" cy="30" r="2.8"/>
-                    </svg>
-                    <span class="tm-contact-label" id="contactChipLabel"><?= $csMade === 3 ? 'Encoded' : $csMade . ' / 3' ?></span>
-                </div>
-                <div class="pomodoro-widget" id="pomodoroWidget" style="margin-right: 1.5rem;">
-                    <button type="button" class="pomodoro-trigger-btn" id="pomodoroTrigger"
-                            data-tip="Study timer. When it runs out you get one quick question on what you covered, to help it stick."
-                            data-tip-help="recall-quiz">
-                        <i class="fas fa-clock" aria-hidden="true"></i>
-                        <span class="sr-only">Study timer,</span>
-                        <span class="pomodoro-time-display" id="pomodoroDisplay">25:00</span>
-                    </button>
-                    <div class="pomodoro-panel hidden" id="pomodoroPanel">
-                        <div class="pomodoro-panel-header">
-                            <span class="pomodoro-panel-title"><i class="fas fa-hourglass-half"></i> Study Timer</span>
-                            <button type="button" class="pomodoro-panel-close" id="pomodoroClose" aria-label="Close timer"><i class="fas fa-times"></i></button>
+            <div class="pomodoro-widget" id="pomodoroWidget">
+                <button type="button" class="pomodoro-trigger-btn" id="pomodoroTrigger"
+                        data-tip="Study timer. When it runs out you get one quick question on what you covered, to help it stick."
+                        data-tip-help="recall-quiz">
+                    <i class="fas fa-clock" aria-hidden="true"></i>
+                    <span class="sr-only">Study timer,</span>
+                    <span class="pomodoro-time-display" id="pomodoroDisplay">25:00</span>
+                </button>
+                <div class="pomodoro-panel hidden" id="pomodoroPanel">
+                    <div class="pomodoro-panel-header">
+                        <span class="pomodoro-panel-title"><i class="fas fa-hourglass-half"></i> Study Timer</span>
+                        <button type="button" class="pomodoro-panel-close" id="pomodoroClose" aria-label="Close timer"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="pomodoro-ring-wrap">
+                        <svg class="pomodoro-ring" viewBox="0 0 100 100" aria-hidden="true">
+                            <circle class="pomodoro-ring-bg"   cx="50" cy="50" r="42"/>
+                            <circle class="pomodoro-ring-fill" id="pomodoroRingFill" cx="50" cy="50" r="42"/>
+                        </svg>
+                        <div class="pomodoro-ring-text" id="pomodoroRingText">25:00</div>
+                    </div>
+                    <div class="pomodoro-controls">
+                        <button type="button" class="pomo-ctrl-btn" id="pomodoroStartBtn" title="Start"><i class="fas fa-play"></i></button>
+                        <button type="button" class="pomo-ctrl-btn" id="pomodoroPauseBtn" title="Pause" style="display:none"><i class="fas fa-pause"></i></button>
+                        <button type="button" class="pomo-ctrl-btn pomo-reset-btn" id="pomodoroResetBtn" title="Reset"><i class="fas fa-undo"></i></button>
+                    </div>
+                    <div class="pomodoro-settings">
+                        <div class="pomo-setting-row">
+                            <label for="pomodoroDuration">Duration</label>
+                            <select id="pomodoroDuration">
+                                <option value="15">15 min</option>
+                                <option value="25" selected>25 min</option>
+                                <option value="45">45 min</option>
+                                <option value="60">60 min</option>
+                            </select>
                         </div>
-                        <div class="pomodoro-ring-wrap">
-                            <svg class="pomodoro-ring" viewBox="0 0 100 100" aria-hidden="true">
-                                <circle class="pomodoro-ring-bg"   cx="50" cy="50" r="42"/>
-                                <circle class="pomodoro-ring-fill" id="pomodoroRingFill" cx="50" cy="50" r="42"/>
-                            </svg>
-                            <div class="pomodoro-ring-text" id="pomodoroRingText">25:00</div>
-                        </div>
-                        <div class="pomodoro-controls">
-                            <button type="button" class="pomo-ctrl-btn" id="pomodoroStartBtn" title="Start"><i class="fas fa-play"></i></button>
-                            <button type="button" class="pomo-ctrl-btn" id="pomodoroPauseBtn" title="Pause" style="display:none"><i class="fas fa-pause"></i></button>
-                            <button type="button" class="pomo-ctrl-btn pomo-reset-btn" id="pomodoroResetBtn" title="Reset"><i class="fas fa-undo"></i></button>
-                        </div>
-                        <div class="pomodoro-settings">
-                            <div class="pomo-setting-row">
-                                <label for="pomodoroDuration">Duration</label>
-                                <select id="pomodoroDuration">
-                                    <option value="15">15 min</option>
-                                    <option value="25" selected>25 min</option>
-                                    <option value="45">45 min</option>
-                                    <option value="60">60 min</option>
-                                </select>
-                            </div>
-                            <div class="pomo-setting-row">
-                                <label for="pomodoroQuizMode">Quiz Mode</label>
-                                <select id="pomodoroQuizMode"
-                                        data-tip="How the question at the end is asked: pick an answer (Gentle), give a short answer (Standard) or explain it yourself (Challenge)."
-                                        data-tip-help="recall-quiz">
-                                    <option value="off">Off</option>
-                                    <option value="gentle">Gentle</option>
-                                    <option value="standard" selected>Standard</option>
-                                    <option value="challenge">Challenge</option>
-                                </select>
-                            </div>
+                        <div class="pomo-setting-row">
+                            <label for="pomodoroQuizMode">Quiz Mode</label>
+                            <select id="pomodoroQuizMode"
+                                    data-tip="How the question at the end is asked: pick an answer (Gentle), give a short answer (Standard) or explain it yourself (Challenge)."
+                                    data-tip-help="recall-quiz">
+                                <option value="off">Off</option>
+                                <option value="gentle">Gentle</option>
+                                <option value="standard" selected>Standard</option>
+                                <option value="challenge">Challenge</option>
+                            </select>
                         </div>
                     </div>
                 </div>
-                <button class="icon-btn" id="dark-mode-toggle" title="Switch light/dark mode" aria-label="Switch light or dark mode">
-                    <svg class="tm-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
-                    <svg class="tm-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                </button>
             </div>
+            <button type="button" class="tm-header-btn tm-header-new" id="mobileNewChatBtn" aria-label="New chat">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
         </header>
 
         <main id="chat-container" class="chat-content">
             <div id="welcome-screen" class="welcome-section" style="<?= $ssr_chat_active ? 'display:none' : 'display:flex' ?>">
-                <div class="quick-start-content">
-                    <!-- Welcome Header -->
-                    <h1 class="quick-start-title">
-                        <span id="welcome-greeting" data-username="<?= htmlspecialchars($displayName) ?>">Welcome back, <?= htmlspecialchars($displayName) ?>!</span>
-                    </h1>
-
-                    <?php if ($ssr_continue_card): ?>
-                    <a href="chat/<?= (int)$ssr_continue_card['id'] ?>" class="resume-card" id="resumeCard"
-                       onclick="event.preventDefault(); loadConversation(<?= (int)$ssr_continue_card['id'] ?>);">
-                        <div class="rc-top">
-                            <span class="rc-label">Continue</span>
-                            <span class="rc-pct"><?= $ssr_continue_card['progress'] ?>%</span>
-                        </div>
-                        <div class="rc-title">
-                            <span><?= htmlspecialchars($ssr_continue_card['label']) ?></span>
-                            <svg class="rc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                        </div>
-                        <div class="rc-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $ssr_continue_card['progress'] ?>"><i style="width:<?= $ssr_continue_card['progress'] ?>%"></i></div>
-                    </a>
-                    <?php endif; ?>
-
-                    <?php if ($setup_needed): ?>
-                    <a href="onboarding" class="setup-link">
-                        Finish your learning profile
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                    </a>
-                    <?php endif; ?>
-                </div>
+                <?php if ($open_main): ?>
+                <section class="tm-start tm-start-open">
+                    <div class="tm-start-lead">
+                        <svg class="tm-start-mark tm-mark-open" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+                            <path class="tm-mark-arch" d="M6 30 C 6 22, 10.5 15.5, 15.5 13 M24.5 13 C 29.5 15.5, 34 22, 34 30"/>
+                            <circle class="tm-mark-base" cx="6" cy="30" r="2.5"/>
+                            <circle class="tm-mark-base" cx="34" cy="30" r="2.5"/>
+                            <path class="tm-mark-key" d="M15.8 4 H24.2 L22.4 12.5 H17.6 Z"/>
+                        </svg>
+                        <p class="tm-where">You left this open <?= htmlspecialchars($open_main['ago']) ?> in <button type="button" class="tm-open-chat-link" onclick="loadConversation(<?= (int) $open_main['id'] ?>)"><?= htmlspecialchars($open_main['title']) ?></button></p>
+                        <h1<?= mb_strlen($open_main['question']) > 110 ? ' class="is-long"' : '' ?>><?= htmlspecialchars($open_main['question']) ?></h1>
+                    </div>
+                </section>
+                <?php endif; ?>
+                <section class="tm-start tm-start-fresh">
+                    <div class="tm-start-lead">
+                        <svg class="tm-start-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+                            <path class="tm-mark-arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30"/>
+                            <circle class="tm-mark-base" cx="6" cy="30" r="2.5"/>
+                            <circle class="tm-mark-base" cx="34" cy="30" r="2.5"/>
+                            <circle class="tm-mark-dot" cx="20" cy="8" r="3.4"/>
+                        </svg>
+                        <h1>What are you stuck on, <?= htmlspecialchars($displayName) ?>?</h1>
+                    </div>
+                </section>
             </div>
             <!-- Chat messages will be appended here -->
             <?= $ssr_messages_html ?>
@@ -685,11 +699,7 @@ function tm_goal_icon($paths) {
                             <i class="fas fa-plus" aria-hidden="true"></i>
                         </button>
 
-                        <textarea id="question" name="question" class="main-text-input" placeholder="Ask anything" rows="1" style="resize: none; overflow-y: hidden;"></textarea>
-
-                        <!-- Shown only while the tutor's closing question is open
-                             (body.tm-awaiting, set by syncOpenQuestion() in tutor_mysql.js) -->
-                        <span class="tm-await-tag" id="tmAwaitTag">Tutor's waiting on you</span>
+                        <textarea id="question" name="question" class="main-text-input" placeholder="<?= ($ssr_chat_active ? $ssr_chat_awaiting : $start_mode === 'open') ? 'Have a guess' : 'Type or paste it' ?>" rows="1" style="resize: none; overflow-y: hidden;"></textarea>
 
                         <div class="trailing-actions">
                             <span class="voice-cluster">
@@ -712,14 +722,50 @@ function tm_goal_icon($paths) {
                         </div>
                     </div>
                 </div>
+            </form>
 
-                <!-- Home-screen quick starts: one tap instead of "+" then a goal.
-                     Shown only while the chat is empty (see tm-chat.css). -->
-                <div class="tm-quickstarts" role="group" aria-label="Quick start">
+            <!-- Start-page extras sit under the composer, inside the same centred column -->
+            <div class="tm-start-extra tm-start-extra-open">
+                <button type="button" class="tm-ask-alt" id="tmAskOtherBtn">Ask about something else</button>
+                <?php if (!empty($open_others)): ?>
+                <section class="tm-more" aria-labelledby="tmMoreHeading">
+                    <h2 id="tmMoreHeading">Also waiting for you</h2>
+                    <ul>
+                        <?php foreach ($open_others as $oq): ?>
+                        <li>
+                            <button type="button" onclick="loadConversation(<?= (int) $oq['id'] ?>)">
+                                <b><?= htmlspecialchars($oq['question']) ?></b>
+                                <span><?= htmlspecialchars($oq['title']) ?></span>
+                            </button>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+                <?php endif; ?>
+                <?php if ($setup_needed): ?>
+                <a href="onboarding" class="setup-link">
+                    Finish your learning profile
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+                <?php endif; ?>
+            </div>
+
+            <div class="tm-start-extra tm-start-extra-fresh">
+                <div class="tm-goals" role="group" aria-label="Quick start">
                     <?php foreach ($tm_goals as $goal => [$goalLabel, $goalIcon]): ?>
-                    <button type="button" class="tm-quickstart" data-quick-goal="<?= $goal ?>"><?= tm_goal_icon($goalIcon) ?><?= $goalLabel ?></button>
+                    <button type="button" class="tm-quickstart" data-quick-goal="<?= $goal ?>"><?= $goalLabel ?></button>
                     <?php endforeach; ?>
                 </div>
+                <?php if (!empty($history)): ?>
+                <p class="tm-carry-line">Or <button type="button" class="tm-carry-on" onclick="loadConversation(<?= (int) $history[0]['id'] ?>)">carry on with <?= htmlspecialchars($history[0]['title']) ?></button></p>
+                <?php endif; ?>
+                <?php if ($setup_needed): ?>
+                <a href="onboarding" class="setup-link">
+                    Finish your learning profile
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+                <?php endif; ?>
+            </div>
         </footer>
         <script>
             // Reuse the "+" panel's goal handler (tutor_mysql.js) instead of a second copy of it
@@ -898,46 +944,32 @@ function tm_goal_icon($paths) {
     <div id="mobile-sidebar-overlay" class="sidebar-overlay hidden mobile-only"></div>
 
     <!-- History Tray (Mobile Only) -->
-    <div id="mobile-history-tray" class="mobile-history-tray mobile-only">
+    <div id="mobile-history-tray" class="mobile-history-tray mobile-only" role="dialog" aria-label="Your chats">
         <div class="history-tray-header">
-            <h3>Recent chats</h3>
-            <button id="closeHistoryTray"><i class="fas fa-times"></i></button>
+            <h3>Your chats</h3>
+            <button type="button" id="closeHistoryTray" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
         <div class="history-tray-content">
             <?php if (empty($history)): ?>
-        <div style="text-align:center; padding: 2rem; color: var(--text-secondary);">
-            <div style="width: 44px; margin: 0 auto 1rem; filter: drop-shadow(0 4px 6px rgba(26,22,37,0.15));"><?= render_illustration('empty-states/chat-history-empty') ?></div>
-            <p style="font-weight: 600; margin-bottom: 0.5rem;">No conversations yet</p>
-            <p style="font-size: 0.875rem;">Start a new chat to begin learning!</p>
+        <div class="history-empty">
+            <div class="history-empty-ill" aria-hidden="true"><?= render_illustration('empty-states/chat-history-empty') ?></div>
+            <p class="history-empty-title">No conversations yet</p>
+            <p class="history-empty-sub">Start a new chat to begin learning!</p>
         </div>
         <?php else: ?>
         <?= $ssr_history_html ?>
         <?php endif; ?>
         </div>
+        <p class="tm-wait-key"<?= empty($awaiting_ids) ? ' hidden' : '' ?>><i aria-hidden="true"></i>Waiting for your answer</p>
+        <button type="button" class="tray-account" id="trayAccountBtn">
+            <span class="tray-account-avatar" aria-hidden="true"><?= htmlspecialchars(strtoupper(substr($displayName, 0, 1))) ?></span>
+            <span class="tray-account-name"><?= htmlspecialchars($displayName) ?></span>
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </button>
     </div>
 
-    <!-- Bottom Navigation Bar (Mobile Only) -->
-    <nav class="mobile-bottom-nav mobile-only" id="mobileBottomNav" aria-label="Main navigation">
-        <a href="chat" class="bottom-nav-item" id="bottomNavNew" title="New Chat" aria-label="New chat">
-            <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>New</span>
-        </a>
-        <button type="button" class="bottom-nav-item" id="bottomNavHistory" title="History" aria-label="History">
-            <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><polyline points="12 8 12 12 15 14"/></svg>
-            <span>History</span>
-        </button>
-        <button type="button" class="bottom-nav-item" id="bottomNavSettings" title="Settings" aria-label="Settings">
-            <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
-            <span>Settings</span>
-        </button>
-        <button type="button" class="bottom-nav-item" id="bottomNavProfile" title="Profile" aria-label="Profile">
-            <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-            <span>Profile</span>
-        </button>
-    </nav>
-
     <!-- Mobile Profile Sheet -->
-    <div id="mobile-profile-sheet" class="mobile-profile-sheet mobile-only">
+    <div id="mobile-profile-sheet" class="mobile-profile-sheet mobile-only" role="dialog" aria-label="Your account">
         <div class="profile-sheet-handle"></div>
         <div class="profile-sheet-header">
             <div class="profile-sheet-avatar">
@@ -952,7 +984,7 @@ function tm_goal_icon($paths) {
                 <p><?= htmlspecialchars($user_email) ?></p>
             </div>
             <button type="button" id="closeProfileSheet" class="profile-sheet-close" aria-label="Close">
-                <i class="fas fa-times"></i>
+                <i class="fas fa-times" aria-hidden="true"></i>
             </button>
         </div>
         <nav class="profile-sheet-nav">
@@ -964,6 +996,10 @@ function tm_goal_icon($paths) {
                 <i class="fas fa-users"></i><span>Group Study</span>
                 <i class="fas fa-chevron-right profile-sheet-chevron"></i>
             </a>
+            <button type="button" class="profile-sheet-item" id="profileSheetSettings">
+                <i class="fas fa-cog"></i><span>Settings</span>
+                <i class="fas fa-chevron-right profile-sheet-chevron"></i>
+            </button>
             <a href="help" class="profile-sheet-item">
                 <i class="fas fa-question-circle"></i><span>Help</span>
                 <i class="fas fa-chevron-right profile-sheet-chevron"></i>

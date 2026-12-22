@@ -4,16 +4,9 @@
    Zero !important (except .mobile-only / .desktop-only visibility).
    ============================================================ */
 
-/* --- Section 1: CSS Variables (root overrides) --- */
-:root {
-    --mobile-bottom-nav-height: 60px;
-    --mobile-input-bar-height: 130px;
-    --mobile-topbar-height: 56px;
-    --mobile-chat-bottom-clearance: calc(
-        var(--mobile-input-bar-height) + var(--mobile-bottom-nav-height)
-        + env(safe-area-inset-bottom, 0px)
-    );
-}
+/* --- Section 1: CSS Variables ---
+   Bottom-nav and clearance variables are gone: the chat uses the one-column
+   layout in tm-chat.css §7 and phones have no bottom navigation. */
 
 @media (max-width: 768px) {
 
@@ -31,9 +24,8 @@
 
     /* --- Section 2: Layout shell --- */
 
-    /* Override the high-specificity "bulletproof scroll fix" in ui-overhaul.css
-       (aside#sidebar.sidebar { display: flex !important }) so desktop sidebar
-       stays hidden on mobile. Same specificity, later load order wins. */
+    /* The desktop sidebar is hidden on phones (it also carries .desktop-only,
+       whose ui-overhaul rule already hides it; this keeps the id-level belt). */
     aside#sidebar.sidebar {
         display: none !important;
     }
@@ -41,191 +33,24 @@
     .main-chat-wrapper {
         width: 100%;
         min-width: 0;
-        /* Push the layout floor up so the fixed input never overlaps chat content */
-        padding-bottom: var(--mobile-chat-bottom-clearance);
     }
     body {
         overflow: hidden;
     }
 
-    /* --- Section 3: Slim topbar --- */
-    .mobile-nav-selector {
-        display: none;
-    }
-    /* Logo stays hidden during an active conversation (title takes its place,
-       unchanged pre-existing behavior) but shows on the idle welcome screen —
-       this is the only in-scope state per the redesign plan. */
-    .header-logo-link {
-        display: none;
-    }
-    body.chat-empty .header-logo-link {
-        display: flex;
-        align-items: center;
-    }
-    .header-logo-link img {
-        width: 24px !important;
-        height: 24px !important;
-        /* The logo SVG's own artwork sits in the upper ~2/3 of its viewBox
-           (an open arch shape with empty space below the base dots), so a
-           mathematically-centered box still reads as floating high next to
-           the solid timer pill. Nudge down to align by visual weight. */
-        margin-top: 4px;
-    }
-    header.main-chat-header {
-        min-height: var(--mobile-topbar-height);
-        padding: 0 12px;
-        padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
-    }
-    /* #dark-mode-toggle renders as an empty button (its icon-setting JS was
-       gutted — see chat-interface.js updateDarkModeIcon()) but still occupies
-       flex space next to the timer. Dark mode is already reachable via the
-       profile sheet's toggle on mobile, so drop the redundant empty control
-       here and let the timer sit further right. Desktop untouched. */
-    #dark-mode-toggle {
-        display: none;
-    }
+    /* --- Section 3: Topbar, chat area, composer, nav ---
+       All moved to tm-chat.css: §3 owns the phone header (menu, title, chip,
+       timer, new chat), §7 owns the scrolling thread and normal-flow composer,
+       and the old bottom navigation bar was removed entirely. */
 
-    /* --- Section 4: Chat content area --- */
-    .chat-content {
-        padding: 1rem;
-        padding-bottom: 1rem;
-        overflow-x: hidden;
-        width: 100%;
-        min-height: 0;
-    }
-    /* ui-overhaul.css has an unscoped (all-viewport) body.chat-empty rule that
-       sets height:100vh + overflow:hidden — that's what was clipping/hiding
-       the populated empty state. Override it on mobile only; desktop keeps
-       the original behavior since this file's media query doesn't apply there. */
-    body.chat-empty .chat-content {
-        height: auto !important;
-        overflow-y: auto !important;
-    }
-
-    /* --- Section 5: Input bar (floating above bottom nav) ---
-       Shared properties: override the high-specificity left: 300px rule from ui-overhaul.css.
-       State-specific rules below handle the center→bottom slide on mobile. */
-    /* Always pinned just above the bottom nav — same position whether the
-       welcome screen or an active conversation is showing, so the idle state
-       reads as a normal chat composer instead of floating mid-screen with
-       dead space beneath it. */
-    .input-bar-area {
-        position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
-        top: auto !important;
-        bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
-        transform: none !important;
-        z-index: 200 !important;
-        transition: bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }
-    /* ui-overhaul.css has an unscoped, higher-specificity
-       "body.chat-empty .input-bar-area { top:50%!important; transform:translateY(-50%)!important }"
-       rule (line ~6060) that beats the plain .input-bar-area rule above on
-       specificity alone, regardless of !important or file load order — so on
-       the idle screen the input bar was still being centered at 50% instead of
-       pinned to the bottom, landing on top of / underneath the flowed welcome
-       content and swallowing taps meant for the textarea. Match its selector
-       specificity here to actually win. */
-    body.chat-empty .input-bar-area {
-        top: auto !important;
-        bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
-        transform: none !important;
-    }
-    /* Same problem, other half: ui-overhaul.css also has an unscoped, higher-
-       specificity "body:not(.chat-empty) .input-bar-area { bottom:0!important }"
-       rule (line ~6067) for the active-conversation state, which beat the plain
-       rule above once a conversation loaded (e.g. tapping the Continue card) —
-       snapping the input bar flush to the viewport bottom, on top of the
-       bottom nav underneath it. Match specificity here too. */
-    body:not(.chat-empty) .input-bar-area {
-        top: auto !important;
-        bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
-        transform: none !important;
-    }
-    
-    /* Hide pill labels; keep icons */
-    .action-pill-btn span,
-    .voice-mode-trigger-btn span {
-        display: none;
-    }
-    .input-actions-row {
-        padding: 4px 8px;
-        gap: 8px;
-    }
-    .submit-circle-btn {
-        flex-shrink: 0;
-    }
-
-    /* --- Section 6: Bottom navigation bar --- */
-    .mobile-bottom-nav {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        display: flex !important;
-        align-items: center;
-        justify-content: space-evenly;
-        z-index: 100;
-}
-
-    .bottom-nav-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        flex: 1;
-        min-width: 0;
-        min-height: 44px;
-        padding: 6px 4px 4px;
-        text-decoration: none;
-        cursor: pointer;
-        touch-action: manipulation;
-        transition: color 0.2s ease;
-}
-
-    /* Icon sits inside its own pill that lights up on active */
-    .bottom-nav-item i,
-    .bottom-nav-item svg {
-        line-height: 1;
-        padding: 6px 14px;
-        transition: background 0.2s ease, color 0.2s ease;
-}
-    /* Explicit box-model sizing for the inline SVG icons — don't rely on the
-       svg's own width="1em"/height="1em" attributes resolving correctly, since
-       support for em-unit SVG geometry attributes is inconsistent across
-       mobile WebViews. */
-    .bottom-nav-item svg {
-        display: inline-block;
-        width: 1.2rem;
-        height: 1.2rem;
-        box-sizing: content-box;
-        vertical-align: middle;
-        stroke: currentColor;
-        fill: none;
-    }
-
-    
-    
-    
-
-    /* --- Section 7: History tray refinement --- */
-    .mobile-history-tray .history-tray-content {
-        padding-bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 20px);
-    }
-
-    /* --- Section 8: Profile sheet (new) --- */
+    /* --- Section 8: Profile sheet (structural) ---
+       Surface, colours, typography and controls are owned by tm-chat.css §5. */
     .mobile-profile-sheet {
         position: fixed;
         bottom: 0;
         left: 0;
         right: 0;
         max-height: 75vh;
-        background: var(--bg-card, #fff);
-        border-radius: 24px 24px 0 0;
-        box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.18);
         z-index: 450;
         transform: translateY(100%);
         transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
@@ -240,36 +65,19 @@
         pointer-events: auto;
     }
 
-    /* Profile sheet handle */
     .profile-sheet-handle {
         width: 36px;
         height: 4px;
         border-radius: 2px;
-        background: var(--border, #d1d5db);
         margin: 10px auto 6px;
         flex-shrink: 0;
     }
-
-    /* Profile sheet header */
-    .profile-sheet-header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 20px 16px;
-        border-bottom: 1px solid var(--border, #e5e7eb);
-    }
     .profile-sheet-avatar {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: var(--primary, #7C3AED);
-        color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.25rem;
-        font-weight: 700;
         flex-shrink: 0;
+        border-radius: 50%;
         overflow: hidden;
     }
     .profile-sheet-avatar img {
@@ -278,94 +86,11 @@
         object-fit: cover;
         border-radius: 50%;
     }
-    .profile-sheet-info {
-        flex: 1;
-        min-width: 0;
-    }
-    .profile-sheet-info h3 {
-        font-size: 1rem;
-        font-weight: 700;
-        margin: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: var(--text-primary, #1f2937);
-    }
-    .profile-sheet-info p {
-        font-size: 0.8rem;
-        color: var(--text-secondary, #6b7280);
-        margin: 2px 0 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .profile-sheet-close {
-        background: none;
-        border: none;
-        font-size: 1.2rem;
-        color: var(--text-secondary, #6b7280);
-        cursor: pointer;
-        padding: 8px;
-        border-radius: 50%;
-        transition: background 0.15s;
-    }
-    .profile-sheet-close:active {
-        background: rgba(0, 0, 0, 0.06);
-    }
-
-    /* Profile sheet navigation */
-    .profile-sheet-nav {
-        padding: 8px 12px;
-        overflow-y: auto;
-        flex: 1;
-    }
-    .profile-sheet-item {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding: 14px 16px;
-        border-radius: 14px;
-        font-size: 0.95rem;
-        font-weight: 500;
-        color: var(--text-primary, #1f2937);
-        text-decoration: none;
-        background: none;
-        border: none;
-        width: 100%;
-        cursor: pointer;
-        transition: background 0.15s;
-    }
-    .profile-sheet-item:active {
-        background: rgba(0, 0, 0, 0.04);
-    }
-    .profile-sheet-item i:first-child {
-        font-size: 1.1rem;
-        width: 24px;
-        text-align: center;
-        color: var(--text-secondary, #6b7280);
-    }
-    .profile-sheet-chevron {
-        margin-left: auto;
-        font-size: 0.75rem;
-        color: var(--text-secondary, #9ca3af);
-    }
-    .profile-sheet-toggle-row {
-        cursor: default;
-    }
-    .profile-sheet-logout {
-        color: #ef4444;
-    }
-    .profile-sheet-logout i:first-child {
-        color: #ef4444;
-    }
 
     /* --- Section 9: Z-index master table ---
-       100  — .mobile-bottom-nav
-       200  — .input-bar-area
        300  — #mobile-sidebar-overlay
        400  — #mobile-history-tray
        450  — #mobile-profile-sheet
-       500  — .level-drawer (popup from input bar)
        5000 — #recall-modal, #voice-mode-overlay
        9999 — #copy-toast
     */
@@ -384,47 +109,6 @@
         z-index: 9999;
     }
 
-    /* --- Section 10: Dark mode overrides --- */
-    
-    
-    
-    
-    body.dark-mode .mobile-profile-sheet {
-        background: var(--bg-card, #1e1e2e);
-        box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.5);
-    }
-    body.dark-mode .profile-sheet-header {
-        border-bottom-color: var(--border, #374151);
-    }
-    body.dark-mode .profile-sheet-handle {
-        background: var(--border, #4b5563);
-    }
-    body.dark-mode .profile-sheet-info h3 {
-        color: var(--text-primary, #f3f4f6);
-    }
-    body.dark-mode .profile-sheet-item {
-        color: var(--text-primary, #e5e7eb);
-    }
-    body.dark-mode .profile-sheet-item:active {
-        background: rgba(255, 255, 255, 0.06);
-    }
-    body.dark-mode .profile-sheet-close {
-        color: var(--text-secondary, #9ca3af);
-    }
-    body.dark-mode .profile-sheet-close:active {
-        background: rgba(255, 255, 255, 0.08);
-    }
-    
-
-    /* --- Section: Message bubbles --- */
-    .message {
-        max-width: 92%;
-        padding: 0.5rem 0;
-    }
-    .message-content {
-        max-width: 100%;
-    }
-
     /* --- Section: Code blocks --- */
     pre {
         max-width: 100%;
@@ -437,75 +121,7 @@
         overflow-wrap: normal;
     }
 
-
-    /* --- Section: Message actions (always visible on mobile) --- */
-    .message-actions {
-        opacity: 1;
-        visibility: visible;
-    }
-    .edit-msg-btn {
-        padding: 4px 8px;
-        font-size: 0.75rem;
-    }
-
-    /* --- Section: Welcome screen ---
-       Flows from the top bar down to just above the (now bottom-pinned) input
-       bar, instead of centering a small amount of content in a fixed-height
-       mid-screen band — the fixed-height/centered approach is what left a
-       dead gap between the input and the bottom nav. */
-    /* ui-overhaul.css has an unscoped body.chat-empty rule (display/align/justify/
-       height/padding/margin/max-width, all !important) that vertically- AND
-       horizontally-centers this section in a fixed-height band — that's the root
-       cause of the original centered-input, dead-space-below layout. Override it
-       explicitly on mobile with matching selector + !important; desktop is
-       untouched since this file's media query doesn't reach it. */
-    body.chat-empty .welcome-section {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: stretch !important;
-        justify-content: flex-start !important;
-        height: auto !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        max-width: none !important;
-    }
-    .welcome-section {
-        min-height: 0;
-        height: auto;
-        flex: 1;
-        justify-content: flex-start;
-        padding: 0;
-        padding-bottom: calc(var(--mobile-input-bar-height) + var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 16px);
-        overflow-y: auto;
-    }
-
-    .quick-start-content {
-        padding: 1.5rem 1rem 1rem;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 1.1rem;
-    }
-    .quick-start-title,
-    .welcome-section h1 {
-        font-size: 1.6rem;
-        margin: 0;
-        text-align: left;
-        white-space: normal;
-    }
-
-    /* Continue card (.resume-card) styles now live in tm-chat.css for all widths. */
-
-    /* --- Section: Copy toast position --- */
-    .copy-toast {
-        bottom: calc(var(--mobile-bottom-nav-height) + var(--mobile-input-bar-height) + env(safe-area-inset-bottom, 0px) + 16px);
-    }
-
     /* --- Section: Pomodoro compact --- */
-    .pomodoro-widget {
-        margin-right: 0.5rem;
-    }
     .pomodoro-time-display {
         font-size: 0.75rem;
     }
@@ -515,16 +131,14 @@
         max-width: calc(100vw - 24px);
     }
 
-    /* --- Section: History tray (structural — migrated from disabled ui-overhaul block) --- */
+    /* --- Section: History tray (structural) ---
+       Surface, header and rows are owned by tm-chat.css §5. */
     .mobile-history-tray {
         position: fixed;
         bottom: 0;
         left: 0;
         right: 0;
         height: 70vh;
-        background: var(--bg-card, #fff);
-        border-radius: 30px 30px 0 0;
-        box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.2);
         transform: translateY(100%);
         transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
         display: flex !important; /* beats .mobile-only { display: block !important } */
@@ -537,60 +151,15 @@
         pointer-events: auto;
     }
 
-    .history-tray-header {
-        padding: 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        flex-shrink: 0;
-    }
-    .history-tray-header h3 {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: var(--text-primary, #1f2937);
-    }
-    .history-tray-header button {
-        background: #f1f5f9;
-        border: none;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #64748b;
-        font-size: 1rem;
-        cursor: pointer;
-    }
-
     .history-tray-content {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
-        padding: 15px;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-y: contain;
     }
-    .history-tray-content .history-item {
-        margin-bottom: 8px;
-    }
-    .history-tray-content .history-item a {
-        display: flex;
-        padding: 14px;
-        text-decoration: none;
-        align-items: center;
-        gap: 12px;
-        transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-}
-    .history-tray-content .history-item a i {
-        opacity: 0.7;
-}
-    .history-tray-content .history-item a:active {
-        transform: scale(0.98);
-}
 
-    /* Overlay: structural CSS is in the dead @media (max-width:0px) block — ported here.
+    /* Overlay: structural CSS ported from the disabled ui-overhaul block.
        ID selector beats any class-level rules in ui-overhaul.css. */
     #mobile-sidebar-overlay {
         position: fixed;
@@ -612,33 +181,8 @@
         pointer-events: auto;
     }
 
-    /* Dark mode — history tray */
-    body.dark-mode .mobile-history-tray {
-        background: var(--bg-card, #1e1e2e);
-        box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
-    }
-    body.dark-mode .history-tray-header {
-        border-bottom-color: rgba(255, 255, 255, 0.1);
-    }
-    body.dark-mode .history-tray-header button {
-        background: rgba(255, 255, 255, 0.1);
-        color: #94a3b8;
-    }
-    
-    
-
     /* --- Section 11: Small phone adjustments (480px) --- */
     @media (max-width: 480px) {
-        
-        .chat-content {
-            padding: 0.75rem;
-        }
-        /* Icons only on tiny phones */
-        .bottom-nav-item span {
-            display: none;
-        }
-
-        /* (.recall-modal-content rule deleted — the quiz is .tm-recall, tm-chat.css §11) */
         .pomodoro-panel {
             width: 260px;
             right: 0;

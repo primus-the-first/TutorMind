@@ -39,6 +39,7 @@ require_once __DIR__ . '/admin_gate.php';
 require_once __DIR__ . '/usage_quota.php';
 require_once __DIR__ . '/../api/services/document_service.php';
 require_once __DIR__ . '/../api/services/ai_service.php';
+require_once __DIR__ . '/../api/services/open_question.php';
 
 // --- CHAT RATE LIMITING ---
 function checkChatRateLimit($pdo, $user_id) {
@@ -180,6 +181,16 @@ if ($action) {
                 $stmt = $pdo->prepare("SELECT id, title FROM conversations WHERE user_id = ? ORDER BY updated_at DESC");
                 $stmt->execute([$_SESSION['user_id']]);
                 $history = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                $awaitingIds = [];
+                foreach (tmOpenQuestions($pdo, (int) $_SESSION['user_id']) as $openQuestion) {
+                    $awaitingIds[(int) $openQuestion['id']] = true;
+                }
+                foreach ($history as &$historyRow) {
+                    if (isset($awaitingIds[(int) $historyRow['id']])) {
+                        $historyRow['awaiting'] = true;
+                    }
+                }
+                unset($historyRow);
                 ob_clean(); // Clear any previous output
                 echo json_encode(['success' => true, 'history' => $history]);
             } catch (Exception $e) {

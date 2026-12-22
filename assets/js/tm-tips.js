@@ -52,7 +52,8 @@
     function show(el) {
         clearTimeout(openTimer); cancelClose();
         var text = el.getAttribute('data-tip');
-        if (!text) return;
+        // Its menu is already open: the tip would only cover it
+        if (!text || el.getAttribute('aria-expanded') === 'true') return;
         if (current && current !== el) detach();
         current = el;
         textEl.textContent = text;

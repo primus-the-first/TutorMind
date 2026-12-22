@@ -403,17 +403,118 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tutorForm = document.getElementById('tutorForm');
     const questionInput = document.getElementById('question');
     // The input pill shows mic/voice-mode when empty, a send button once
-    // there's text (see .has-text in ui-overhaul.css). Setting questionInput.value
-    // programmatically doesn't fire 'input', so every such call site — mic
-    // dictation, quick-start, suggestion pills, clearing after send — calls this
-    // directly. Function declaration: hoisted, callable from anywhere in this scope.
+    // there's text. Visibility is set as inline display here (the stylesheet
+    // carries no `display` rules for these two controls). Setting
+    // questionInput.value programmatically doesn't fire 'input', so every such
+    // call site — mic dictation, quick-start, suggestion pills, clearing after
+    // send — calls this directly. Function declaration: hoisted, callable from
+    // anywhere in this scope.
     function syncPillHasText() {
         const row = document.getElementById('inputPillRow');
-        if (row && questionInput) row.classList.toggle('has-text', questionInput.value.trim().length > 0);
+        if (!row || !questionInput) return;
+        const hasText = questionInput.value.trim().length > 0;
+        row.classList.toggle('has-text', hasText);
+        const voiceCluster = row.querySelector('.voice-cluster');
+        const submitBtn = document.getElementById('ai-submit-btn');
+        if (voiceCluster) voiceCluster.style.display = hasText ? 'none' : 'flex';
+        if (submitBtn) submitBtn.style.display = hasText ? 'flex' : 'none';
+        // Last, because swapping the buttons changes the width the text wraps in.
+        resizeQuestionInput();
+    }
+
+    // Grow the box to fit its text; past 200px it scrolls instead.
+    function resizeQuestionInput() {
+        questionInput.style.height = 'auto';
+        const height = questionInput.scrollHeight;
+        if (height) questionInput.style.height = `${height}px`;
+        questionInput.style.overflowY = height > 200 ? 'auto' : 'hidden';
     }
     // Set by a widget's silent auto-reply (e.g. tm-check's continue-the-lesson
     // ping) so the submit handler skips the redundant visible user bubble.
     let silentNextSubmit = false;
+    // Start page state: 'open' (a question is waiting) or 'fresh' (nothing open).
+    let startMode = document.body.dataset.start === 'open' ? 'open' : 'fresh';
+    let openModeLoadPromise = null;
+    let openModeSubmitPending = false;
+    // Declared up here: syncOpenQuestion() already runs while the page's own messages
+    // are being set up, long before the function that uses this timer is reached.
+    let historyDotRefreshTimer = null;
+
+    // Flip the start page between the "where you left off" view and the fresh
+    // view, keeping the composer placeholder and amber edge in step.
+    function setStartMode(mode) {
+        startMode = mode === 'open' ? 'open' : 'fresh';
+        document.body.dataset.start = startMode;
+        const empty = document.body.classList.contains('chat-empty');
+        if (empty) {
+            document.body.classList.toggle('tm-awaiting', startMode === 'open');
+        }
+        if (questionInput) {
+            const awaiting = empty ? startMode === 'open' : document.body.classList.contains('tm-awaiting');
+            questionInput.placeholder = awaiting ? 'Have a guess' : 'Type or paste it';
+        }
+    }
+
+    function openQuestionConversationId() {
+        return document.body.dataset.openConversation || '';
+    }
+
+    function isOpenStart() {
+        return document.body.classList.contains('chat-empty')
+            && startMode === 'open'
+            && !conversationIdInput.value;
+    }
+
+    // Put the open start page back exactly as it was after a chat failed to load.
+    // Never touches the composer: whatever the student typed stays there.
+    function restoreStartAfterFailedOpen() {
+        if (window.TMWidgets) window.TMWidgets.dismiss();
+        document.body.classList.add('chat-empty');
+        document.body.classList.remove('tm-loading-chat', 'tm-thinking', 'tm-encoded');
+        if (welcomeScreen) {
+            welcomeScreen.style.display = 'flex';
+            if (welcomeScreen.parentElement !== chatMessages) {
+                chatMessages.innerHTML = '';
+                chatMessages.appendChild(welcomeScreen);
+            }
+        }
+        if (conversationIdInput) conversationIdInput.value = '';
+        if (conversationTitleEl) {
+            conversationTitleEl.textContent = 'TutorMind';
+            conversationTitleEl.style.display = 'none';
+        }
+        const chip = document.getElementById('contactChip');
+        if (chip) chip.style.display = 'none';
+        setStartMode('open');
+        highlightActiveConversation(null);
+        history.replaceState({}, '', `${getBasePath()}/chat`);
+    }
+
+    // In open mode, the first message answers the waiting question inside its
+    // own chat: load that conversation before sending, and only once it is on
+    // screen let the normal send go ahead.
+    async function ensureOpenConversationLoaded() {
+        if (!isOpenStart()) return true;
+        const id = openQuestionConversationId();
+        if (!id) return true;
+        if (openModeLoadPromise) return openModeLoadPromise;
+        openModeLoadPromise = (async () => {
+            const ok = await loadConversation(id);
+            if (ok) {
+                setStartMode('fresh');
+            } else {
+                restoreStartAfterFailedOpen();
+            }
+            return ok;
+        })().finally(() => { openModeLoadPromise = null; });
+        return openModeLoadPromise;
+    }
+
+    // A dashboard handoff always starts a fresh chat; review-handoff.js (loaded
+    // after this script) reads the same key just after us and removes it.
+    try {
+        if (sessionStorage.getItem('tm_review_prompt')) setStartMode('fresh');
+    } catch (e) { /* storage blocked */ }
     // tm-check questions already answered correctly earlier in the current
     // conversation (rebuilt from history on load) so re-rendering the widget
     // shows the locked/solved state instead of resetting it. See finalizeMessage().
@@ -622,49 +723,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Detect user scroll
     chatMessages.addEventListener('scroll', syncScrollButton);
 
-    // --- The dotted rung: open question → composer ---
-    // One absolutely positioned element inside the chat wrapper. It is lined up
-    // on scroll / resize / after a reply, and shows only while the open
-    // question's bottom edge is on screen and above the composer.
-    const chatWrapperEl = document.querySelector('.main-chat-wrapper');
-    const composerBarEl = document.querySelector('.combined-input-bar');
-    const rungEl = document.createElement('div');
-    rungEl.className = 'tm-rung';
-    rungEl.setAttribute('aria-hidden', 'true');
-    if (chatWrapperEl) chatWrapperEl.appendChild(rungEl);
-    let rungFrame = null;
-
-    function positionRung() {
-        rungFrame = null;
-        if (!rungEl || !chatWrapperEl || !composerBarEl) return;
-        const open = chatMessages.querySelector('.message.ai .tm-yourturn:not(.is-answered)');
-        if (!open) { rungEl.style.opacity = '0'; return; }
-        const ab = chatWrapperEl.getBoundingClientRect();
-        const qb = open.getBoundingClientRect();
-        const cb = composerBarEl.getBoundingClientRect();
-        const view = chatMessages.getBoundingClientRect();
-        // Start below the reply's footer buttons, so the rung never cuts through them
-        const footer = open.closest('.message') && open.closest('.message').querySelector('.message-footer');
-        const startY = footer ? Math.max(qb.bottom, footer.getBoundingClientRect().bottom) : qb.bottom;
-        const top = startY + 6 - ab.top;
-        const bottom = cb.top - 6 - ab.top;
-        const visible = qb.bottom <= view.bottom + 1 && qb.top < view.bottom && top < bottom && bottom > 0;
-        if (!visible) { rungEl.style.opacity = '0'; return; }
-        rungEl.style.left = (qb.left + 7 - ab.left) + 'px';
-        rungEl.style.top = top + 'px';
-        rungEl.style.height = Math.max(0, bottom - top) + 'px';
-        rungEl.style.opacity = '0.7';
-    }
-
-    function scheduleRung() {
-        if (rungFrame) return;
-        rungFrame = requestAnimationFrame(positionRung);
-    }
-
-    chatMessages.addEventListener('scroll', scheduleRung, { passive: true });
-    window.addEventListener('resize', scheduleRung);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleRung);
-
     // While a fresh reply types out the view stays where the student is reading:
     // following the text down the page would carry them past the explanation
     // before they've read it (and past the question that is about to open).
@@ -728,6 +786,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.body.classList.remove('tm-encoded', 'tm-thinking', 'tm-loading-chat');
         if (conversationTitleEl) conversationTitleEl.style.display = 'none';
     }
+    setStartMode(startMode);
+    updateWaitKeyDisplay();
 
     // --- Dark Mode Logic ---
     // Note: Dark mode is now managed by the SettingsManager and loaded from the database.
@@ -937,7 +997,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 MathJax.typesetPromise([messageBubble]).then(() => {
                     // Scroll again after math rendering might have changed height
                     smartScrollToBottom();
-                    scheduleRung();
                 }).catch((err) => {
                     console.error('MathJax typeset failed:', err);
                 });
@@ -1002,6 +1061,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!last) return;
         if (last.classList.contains('tm-widget') || last.classList.contains('tm-focus-ghost')
             || (last.querySelector && last.querySelector('.tm-widget, .tm-focus-ghost'))) {
+            // A closing task card is the question. Keep hold of the card itself:
+            // it leaves the bubble while it is lifted.
+            const task = last.matches('.tm-widget[data-tm-kind="task"]') ? last
+                : last.querySelector('.tm-widget[data-tm-kind="task"]:last-child');
+            if (task) bubble.tmOpenTask = task;
             return;
         }
         if (last.tagName !== 'P') return;
@@ -1028,12 +1092,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Only the question in the last tutor turn (with no student message after
     // it) is open. Earlier ones become "You answered". Body class drives the
-    // composer's amber edge and the "Tutor's waiting on you" tag.
+    // composer's amber edge.
+    function refreshHistoryDotsSoon() {
+        clearTimeout(historyDotRefreshTimer);
+        historyDotRefreshTimer = setTimeout(() => { loadChatHistory(false); }, 700);
+    }
+
     function syncOpenQuestion() {
+        if (document.body.classList.contains('chat-empty')) return;
         const messages = Array.prototype.slice.call(chatMessages.querySelectorAll('.message'));
         const aiMessages = messages.filter(function (m) { return m.classList.contains('ai'); });
         const lastAi = aiMessages.length ? aiMessages[aiMessages.length - 1] : null;
         let openQuestion = null;
+        let openTask = false;
         if (lastAi) {
             const lastIndex = messages.lastIndexOf(lastAi);
             const userAfter = messages.slice(lastIndex + 1).some(function (m) {
@@ -1042,18 +1113,36 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!userAfter) {
                 const questions = lastAi.querySelectorAll('.tm-yourturn');
                 openQuestion = questions.length ? questions[questions.length - 1] : null;
+                const task = lastAi.querySelector('.message-content')?.tmOpenTask;
+                openTask = !!task && !task.classList.contains('tm-solved');
             }
         }
 
         chatMessages.querySelectorAll('.tm-yourturn').forEach(function (q) {
             const isOpen = q === openQuestion;
             q.classList.toggle('is-answered', !isOpen);
-            const label = q.querySelector('.tm-yourturn-label');
-            if (label) label.textContent = isOpen ? 'Your turn' : 'You answered';
         });
 
-        document.body.classList.toggle('tm-awaiting', !!openQuestion);
-        scheduleRung();
+        const awaiting = !!openQuestion || openTask;
+        const changed = document.body.classList.contains('tm-awaiting') !== awaiting;
+        document.body.classList.toggle('tm-awaiting', awaiting);
+        if (questionInput) {
+            questionInput.placeholder = awaiting ? 'Have a guess' : 'Type or paste it';
+        }
+        if (awaiting) {
+            if (changed) refreshHistoryDotsSoon();
+        } else if (messages.length && messages[messages.length - 1].classList.contains('user')
+                   && !document.body.classList.contains('tm-loading-chat')) {
+            dropWaitDot();
+        }
+    }
+
+    // Just answered: drop this chat's dot now. The server only knows once the
+    // message is saved, so asking it here would bring the dot straight back.
+    function dropWaitDot() {
+        document.querySelectorAll(`a[data-conversation-id="${CSS.escape(conversationIdInput.value || '')}"] .tm-wait-dot`)
+            .forEach(dot => dot.remove());
+        updateWaitKeyDisplay();
     }
 
     // --- Three-Contact progress chip in the header ---
@@ -1061,8 +1150,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // the server has detected in this conversation.
     function updateContactChip(state) {
         const chip = document.getElementById('contactChip');
-        if (!chip || !state) return;
+        if (!chip) return;
+        if (document.body.classList.contains('chat-empty')) {
+            chip.style.display = 'none';
+            return;
+        }
         chip.style.display = '';
+        state = state || {};
 
         let made = 0;
         ['analogy', 'build', 'predict'].forEach(name => {
@@ -1078,16 +1172,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (archL) archL.classList.toggle('tm-lit', !!(state.analogy && state.build));
         if (archR) archR.classList.toggle('tm-lit', !!(state.build && state.predict));
 
+        let chipLabel;
+        let nextTip;
+        if (!state.analogy) {
+            chipLabel = 'Next: connect it';
+            nextTip = 'Next: connect it.';
+        } else if (!state.build) {
+            chipLabel = 'Next: build with it';
+            nextTip = 'Next: build with it.';
+        } else if (!state.predict) {
+            chipLabel = 'Next: make a prediction';
+            nextTip = 'Next: make a prediction.';
+        } else {
+            chipLabel = 'All three done';
+            nextTip = '';
+        }
+
         chip.classList.toggle('tm-complete', made === 3);
-        chip.setAttribute('aria-label', 'Learning progress: ' + made + ' of 3 contacts made');
+        chip.setAttribute('aria-label', 'Learning progress: ' + chipLabel);
 
         const label = document.getElementById('contactChipLabel');
-        if (label) label.textContent = made === 3 ? 'Encoded' : made + ' / 3';
+        if (label) label.textContent = chipLabel;
 
         // Tooltip text (tm-tips.js reads data-tip each time it opens); same wording as the SSR markup
         chip.dataset.tip = made === 3
             ? 'All three contacts made: you connected this to something you knew, built with it, and predicted with it. That combination is what moves an idea into long-term memory.'
-            : 'Ideas stick after three kinds of contact: connecting them to something you know, building with them, and predicting with them. ' + made + ' of 3 so far in this chat.';
+            : 'Ideas stick after three kinds of contact: connecting them to something you know, building with them, and predicting with them. ' + nextTip;
     }
 
     // Interactive widgets live in assets/js/tm-widgets.js (window.TMWidgets).
@@ -1097,6 +1207,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             onReply: function (text, opts) {
                 if (!text) return;
                 silentNextSubmit = !!(opts && opts.silent);
+                // A card answered in place adds no student bubble, so check here.
+                const wasAwaiting = document.body.classList.contains('tm-awaiting');
+                syncOpenQuestion();
+                if (wasAwaiting && !document.body.classList.contains('tm-awaiting')) dropWaitDot();
                 questionInput.value = text;
                 syncPillHasText();
                 tutorForm.requestSubmit(submitBtn);
@@ -2250,6 +2364,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             this.addTranscriptMessage(userMessage, 'user');
             
             try {
+                // On the open start page, send inside the waiting chat just
+                // like the composer does.
+                if (isOpenStart()) {
+                    const loaded = await ensureOpenConversationLoaded();
+                    if (!loaded) {
+                        this.setState('idle');
+                        this.statusEl.textContent = 'That didn’t go through';
+                        this.addTranscriptMessage('That message didn’t send. Please try again.', 'note');
+                        setTimeout(() => { if (this.isActive) this.startListening(); }, 2000);
+                        return;
+                    }
+                }
                 // Build form data like the main form
                 const formData = new FormData();
                 // Base64-encode to match server_mysql.php's base64_decode($_POST['question'], true) —
@@ -2417,56 +2543,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     VoiceModeManager.init();
     window.VoiceModeManager = VoiceModeManager;
 
-    // --- Auto-Resize Textarea Logic ---
-    function setupAutoResizeTextarea() {
-        if (!questionInput || questionInput.tagName !== 'TEXTAREA') return;
-
-        const MIN_HEIGHT = 24; // Approximate height of one line (1.5rem line-height at 16px font)
-
-        function resize() {
-            // Reset height to allow shrinking
-            questionInput.style.height = 'auto';
-            
-            // Set new height based on scrollHeight
-            // We subtract padding if box-sizing is border-box, but here it seems simple enough
-            const newHeight = questionInput.scrollHeight;
-            questionInput.style.height = `${newHeight}px`;
-            
-            // Optional: Toggle scrolling if max-height is reached
-            if (newHeight > 200) {
-                questionInput.style.overflowY = 'auto';
-            } else {
-                questionInput.style.overflowY = 'hidden';
-            }
-        }
-
-        questionInput.addEventListener('input', resize);
-        
-        // Initial resize in case there's content (e.g. from speech recognition)
-        resize();
-        
-        // Handle Enter key
-        questionInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                // Trigger form submit
-                // we trigger the button click to ensure any button-bound logic runs
-                submitBtn.click();
-            }
-        });
-        
-        // Hook into VoiceManager to resize after speech
-        const originalOnResult = VoiceManager.recognition ? VoiceManager.recognition.onresult : null;
-        if (VoiceManager.recognition) {
-            VoiceManager.recognition.onresult = (event) => {
-                if (originalOnResult) originalOnResult(event);
-                resize(); // Resize after text insertion
-            };
-        }
-    }
-    
-    // Call it immediately
-    setupAutoResizeTextarea();
 
     // --- Typewriter Effect Function (DOM-based) ---
     function typeWriter(element, html, speed, callback) {
@@ -3147,6 +3223,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         let question = questionInput.value.trim();
         if (!question && attachmentManager.files.length === 0) return;
 
+        // Open start page: the first message answers the waiting question in
+        // its own chat. Load that chat first, keeping the typed text and files
+        // untouched; the re-submit then runs the normal flow below.
+        // The pending check comes first: once loading starts the page no longer counts
+        // as the open start page, so a second Enter would otherwise send right away.
+        if (openModeSubmitPending) return;
+        if (isOpenStart()) {
+            openModeSubmitPending = true;
+            let ok = false;
+            try {
+                ok = await ensureOpenConversationLoaded();
+            } finally {
+                openModeSubmitPending = false;
+            }
+            if (!ok) return;
+            // Restore the text in case anything touched it while loading.
+            if (!questionInput.value.trim()) {
+                questionInput.value = question;
+                syncPillHasText();
+            }
+            tutorForm.requestSubmit(submitBtn);
+            return;
+        }
+
         // Reset scroll flag when user sends message - they want to see the response
         userHasScrolledUp = false;
         scrollToBottomBtn.style.display = 'none';
@@ -3234,8 +3334,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Clear inputs immediately for better UX
         questionInput.value = '';
         syncPillHasText();
-        questionInput.style.height = 'auto'; // Reset expanded height back to single row
-        questionInput.style.overflowY = 'hidden';
         attachmentManager.clear(); // Clear the manager state and UI
 
         try {
@@ -3400,8 +3498,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             conversationTitleEl.style.display = 'none';
         }
         document.body.classList.add('chat-empty');
-        document.body.classList.remove('tm-encoded', 'tm-thinking', 'tm-loading-chat', 'tm-awaiting');
-        if (rungEl) rungEl.style.opacity = '0';
+        document.body.classList.remove('tm-encoded', 'tm-thinking', 'tm-loading-chat');
+        const newChatChip = document.getElementById('contactChip');
+        if (newChatChip) newChatChip.style.display = 'none';
+        setStartMode('fresh');
+        updateWaitKeyDisplay();
 
         // Clear session context
         if (window.sessionContextManager) {
@@ -3410,65 +3511,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Initialize
-    loadChatHistory();
     loadPersonalizedSuggestions();
-    typeWelcomeGreeting();
 
     // --- Functions ---
-
-    function typeWelcomeGreeting() {
-        const greetingElement = document.getElementById('welcome-greeting');
-        if (!greetingElement) return;
-
-        const username = greetingElement.dataset.username || 'Friend';
-        const hour = new Date().getHours();
-        let timeGreeting = "Hello";
-
-        if (hour >= 5 && hour < 12) {
-            timeGreeting = "Good morning";
-        } else if (hour >= 12 && hour < 18) {
-            timeGreeting = "Good afternoon";
-        } else {
-            timeGreeting = "Good evening";
-        }
-
-        const greetings = [
-            timeGreeting,
-            "Hello",
-            "Hi there",
-            "Welcome back",
-            "Good to see you",
-            "Greetings",
-            "Hey",
-            "Ready when you are",
-            "Ready to lock in",
-        ];
-
-        const randomGreeting = greetings[Math.floor(Math.random() * greetings.length)];
-        const fullText = `${randomGreeting}, ${username}!`;
-
-        // Custom variable-speed typing for a smoother, more natural feel
-        let i = 0;
-        greetingElement.textContent = ''; // Clear initial content
-
-        function typeChar() {
-            if (i < fullText.length) {
-                greetingElement.textContent += fullText.charAt(i);
-                i++;
-                // Random delay between 50ms and 150ms for natural variation
-                const delay = Math.random() * 100 + 50;
-                setTimeout(typeChar, delay);
-            } else {
-                // Typing done - hide the cursor after a brief pause
-                setTimeout(() => {
-                    greetingElement.classList.add('typing-done');
-                }, 1500);
-            }
-        }
-
-        typeChar();
-    }
-
 
     // Names a new chat in the background (action=generate_title) and swaps the
     // placeholder in the header and sidebar once it arrives. Failure is harmless:
@@ -3541,65 +3586,128 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // --- Function to load chat history from server ---
-    async function loadChatHistory() {
-        // Show skeleton loader while fetching
-        chatHistoryContainer.innerHTML = `
-            <div class="history-skeleton">
-                <div class="history-skeleton-item"></div>
-                <div class="history-skeleton-item"></div>
-                <div class="history-skeleton-item"></div>
-                <div class="history-skeleton-item"></div>
-            </div>`;
+    function buildHistoryItem(convo) {
+        const historyItem = document.createElement('div');
+        historyItem.className = 'history-item';
+
+        const link = document.createElement('a');
+        link.href = `chat/${convo.id}`;
+        link.className = 'history-link';
+        link.title = convo.title;
+        link.dataset.conversationId = convo.id;
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            loadConversation(convo.id);
+        });
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'tm-history-title';
+        titleSpan.textContent = convo.title;
+        link.appendChild(titleSpan);
+
+        if (convo.awaiting) {
+            const dot = document.createElement('span');
+            dot.className = 'tm-wait-dot';
+            dot.title = 'Waiting for your answer';
+            const sr = document.createElement('span');
+            sr.className = 'sr-only';
+            sr.textContent = 'Waiting for your answer';
+            dot.appendChild(sr);
+            link.appendChild(dot);
+        }
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'edit-btn';
+        editBtn.title = 'Rename';
+        editBtn.setAttribute('aria-label', 'Rename ' + convo.title);
+        editBtn.innerHTML = '<i class="fas fa-pencil-alt" aria-hidden="true"></i>';
+        editBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            enableRename(historyItem, convo.id, convo.title);
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.title = 'Delete';
+        deleteBtn.setAttribute('aria-label', 'Delete ' + convo.title);
+        deleteBtn.innerHTML = '<i class="fas fa-trash-alt" aria-hidden="true"></i>';
+        deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteConversation(convo.id, historyItem);
+        });
+
+        historyItem.appendChild(link);
+        historyItem.appendChild(editBtn);
+        historyItem.appendChild(deleteBtn);
+        return historyItem;
+    }
+
+    function buildHistoryEmpty() {
+        const empty = document.createElement('div');
+        empty.className = 'history-empty';
+        const title = document.createElement('p');
+        title.className = 'history-empty-title';
+        title.textContent = 'No conversations yet';
+        const sub = document.createElement('p');
+        sub.className = 'history-empty-sub';
+        sub.textContent = 'Start a new chat to begin learning!';
+        empty.appendChild(title);
+        empty.appendChild(sub);
+        return empty;
+    }
+
+    function updateWaitKeyDisplay() {
+        document.querySelectorAll('.tm-wait-key').forEach(key => {
+            const scope = key.closest('#mobile-history-tray') || key.closest('#sidebar') || key.parentElement;
+            if (!scope) return;
+            key.hidden = !scope.querySelector('.tm-wait-dot');
+        });
+    }
+
+    async function loadChatHistory(showSkeleton = true) {
+        const trayContent = document.querySelector('.history-tray-content');
+        // A quiet refresh never interrupts a rename, and keeps the list if it fails
+        const quiet = !showSkeleton;
+        const renaming = () => !!document.querySelector('.tm-rename-input');
+        if (quiet && renaming()) return;
+        // Show skeleton loader while fetching (sidebar only; the tray keeps its list)
+        if (showSkeleton && chatHistoryContainer) {
+            chatHistoryContainer.innerHTML = `
+                <div class="history-skeleton">
+                    <div class="history-skeleton-item"></div>
+                    <div class="history-skeleton-item"></div>
+                    <div class="history-skeleton-item"></div>
+                    <div class="history-skeleton-item"></div>
+                </div>`;
+        }
         try {
             const fetchUrl = getBasePath() + '/includes/server_mysql.php';
             const response = await fetch(`${fetchUrl}?action=history`);
             const result = await response.json();
+            if (quiet && renaming()) return;
 
             if (result.success && Array.isArray(result.history)) {
-                chatHistoryContainer.innerHTML = ''; // Clear skeleton
-                result.history.forEach(convo => {
-                    const historyItem = document.createElement('div');
-                    historyItem.classList.add('history-item', 'flex', 'justify-between', 'items-center');
-
-                    const link = document.createElement('a');
-                    link.href = '#';
-                    link.textContent = convo.title;
-                    link.title = convo.title; // Add title attribute for full text on hover
-                    link.dataset.conversationId = convo.id;
-                    link.classList.add('flex-1', 'truncate'); // 'truncate' class will be styled by new CSS
-                    link.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        loadConversation(convo.id);
-                    });
-
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
-                    deleteBtn.classList.add('text-gray-400', 'hover:text-white', 'ml-2');
-                    deleteBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        deleteConversation(convo.id, historyItem);
-                    });
-
-                    const editBtn = document.createElement('button');
-                    editBtn.innerHTML = '<i class="fas fa-pencil-alt"></i>';
-                    editBtn.classList.add('text-gray-400', 'hover:text-white', 'ml-2');
-                    editBtn.title = 'Rename';
-                    editBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        enableRename(historyItem, convo.id, convo.title);
-                    });
-
-                    historyItem.appendChild(link);
-                    historyItem.appendChild(editBtn);
-                    historyItem.appendChild(deleteBtn);
-                    chatHistoryContainer.appendChild(historyItem);
-                });
+                if (chatHistoryContainer) {
+                    chatHistoryContainer.innerHTML = '';
+                    result.history.forEach(convo => chatHistoryContainer.appendChild(buildHistoryItem(convo)));
+                    if (!result.history.length) chatHistoryContainer.appendChild(buildHistoryEmpty());
+                }
+                if (trayContent) {
+                    trayContent.innerHTML = '';
+                    result.history.forEach(convo => trayContent.appendChild(buildHistoryItem(convo)));
+                    if (!result.history.length) trayContent.appendChild(buildHistoryEmpty());
+                }
             } else {
-                chatHistoryContainer.innerHTML = ''; // Clear skeleton even on empty result
+                if (chatHistoryContainer && !quiet) chatHistoryContainer.innerHTML = '';
             }
         } catch (error) {
-            chatHistoryContainer.innerHTML = ''; // Clear skeleton on error
+            if (chatHistoryContainer && !quiet) chatHistoryContainer.innerHTML = '';
             if (DEBUG) console.error('Error loading chat history:', error);
+        } finally {
+            highlightActiveConversation(conversationIdInput.value || null);
+            updateWaitKeyDisplay();
         }
     }
 
@@ -3619,7 +3727,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         highlightActiveConversation(id);
         const listLink = document.querySelector(`#chat-history-container a[data-conversation-id="${CSS.escape(String(id))}"]`);
         if (conversationTitleEl && listLink) {
-            conversationTitleEl.textContent = listLink.textContent;
+            const titleText = listLink.querySelector('.tm-history-title');
+            conversationTitleEl.textContent = titleText ? titleText.textContent : listLink.textContent;
             conversationTitleEl.style.display = 'block';
         }
         welcomeScreen.style.display = 'none';
@@ -3633,7 +3742,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         try {
             const result = await fetchConversation(id);
-            if (seq !== convoLoadSeq) return; // another chat (or a new one) was opened meanwhile
+            if (seq !== convoLoadSeq) return false; // another chat (or a new one) was opened meanwhile
 
             if (result.success) {
                 // Hide welcome screen and clear any existing messages
@@ -3792,10 +3901,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     conversationTitleEl.textContent = result.conversation.title;
                     conversationTitleEl.style.display = 'block';
                 }
-
+                return true;
             }
+            throw new Error('Conversation could not be loaded');
         } catch (error) {
-            if (seq !== convoLoadSeq) return; // the student has moved on; this failure isn't theirs to see
+            if (seq !== convoLoadSeq) return false; // the student has moved on; this failure isn't theirs to see
             console.error('Error loading conversation:', error);
             chatMessages.innerHTML = '';
             const failed = document.createElement('div');
@@ -3807,10 +3917,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             retry.type = 'button';
             retry.className = 'retry-load-btn';
             retry.textContent = 'Try again';
-            retry.addEventListener('click', () => loadConversation(id));
+            retry.addEventListener('click', () => {
+                if (isOpenStart()) {
+                    ensureOpenConversationLoaded();
+                } else {
+                    loadConversation(id);
+                }
+            });
             failed.appendChild(retry);
             chatMessages.appendChild(failed);
             showCopyToast('Could not load this conversation. Please try again.', 'error');
+            return false;
         } finally {
             // A newer load owns the indicator now; only the latest one switches it off
             if (seq === convoLoadSeq) document.body.classList.remove('tm-loading-chat');
@@ -3843,6 +3960,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         historyItem?.remove();
         document.querySelectorAll(`[data-conversation-id="${CSS.escape(String(id))}"]`)
             .forEach(el => (el.closest('.history-item') || el).remove());
+        highlightActiveConversation(conversationIdInput.value || null);
+        updateWaitKeyDisplay();
 
         try {
             const fetchUrl = getBasePath() + '/includes/server_mysql.php';
@@ -3859,8 +3978,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // --- Function to enable renaming a conversation ---
     function enableRename(historyItem, id, currentTitle) {
+        if (!historyItem) return;
         const link = historyItem.querySelector('a');
+        if (!link) return;
         const buttons = historyItem.querySelectorAll('button');
+        const titleSpan = link.querySelector('.tm-history-title');
+        const setTitle = (text) => {
+            if (titleSpan) titleSpan.textContent = text;
+            else link.textContent = text;
+            link.title = text; // Update tooltip as well
+        };
 
         // Hide link and buttons
         link.style.display = 'none';
@@ -3869,7 +3996,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const input = document.createElement('input');
         input.type = 'text';
         input.value = currentTitle;
-        input.className = 'bg-gray-700 text-white w-full rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+        input.className = 'tm-rename-input';
+        input.setAttribute('aria-label', 'Chat title');
 
         const finishEditing = async () => {
             const newTitle = input.value.trim();
@@ -3880,8 +4008,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             input.remove();
 
             if (newTitle && newTitle !== currentTitle) {
-                link.textContent = newTitle; // Optimistic update
-                link.title = newTitle; // Update tooltip as well
+                setTitle(newTitle); // Optimistic update
 
                 // Send update to server
                 try {
@@ -3899,14 +4026,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     forgetConversation(id); // its remembered copy carries the old title
                     if (!result.success) {
                         await TmDialog.alert({ title: 'Rename Failed', message: 'Error renaming conversation: ' + result.error, type: 'alert' });
-                        link.textContent = currentTitle;
-                        link.title = currentTitle;
+                        setTitle(currentTitle);
                     }
                 } catch (error) {
                     console.error('Rename failed:', error);
                     await TmDialog.alert({ title: 'Connection Error', message: 'Could not connect to the server to rename.', type: 'warning' });
-                    link.textContent = currentTitle;
-                    link.title = currentTitle;
+                    setTitle(currentTitle);
                 }
             }
         };
@@ -3926,13 +4051,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         input.select();
     }
 
-    // --- Function to highlight the active chat in the sidebar ---
+    // --- Function to highlight the active chat in the sidebar and tray ---
     function highlightActiveConversation(id) {
-        const allLinks = chatHistoryContainer.querySelectorAll('a');
-        allLinks.forEach(link => link.classList.remove('active'));
+        const allLinks = document.querySelectorAll('.history-item a[data-conversation-id]');
+        allLinks.forEach(link => {
+            link.classList.remove('active');
+            link.removeAttribute('aria-current');
+        });
         if (id) {
-            const activeLink = chatHistoryContainer.querySelector(`[data-conversation-id="${id}"]`);
-            if (activeLink) activeLink.classList.add('active');
+            allLinks.forEach(link => {
+                if (String(link.dataset.conversationId) === String(id)) {
+                    link.classList.add('active');
+                    link.setAttribute('aria-current', 'page');
+                }
+            });
         }
     }
 
@@ -4019,6 +4151,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (dropdown && !dropdown.contains(e.target)) {
                 userAccountMenu.classList.add('hidden');
             }
+        });
+    }
+
+    // --- Open start page: "Ask about something else" switches to fresh ---
+    const askOtherBtn = document.getElementById('tmAskOtherBtn');
+    if (askOtherBtn) {
+        askOtherBtn.addEventListener('click', () => {
+            setStartMode('fresh');
+            if (questionInput) questionInput.focus();
         });
     }
 
@@ -4248,6 +4389,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         goalRows.forEach(item => {
             item.addEventListener('click', () => {
                 const goal = item.dataset.goal;
+                // A quick start always starts a fresh chat, never the waiting one
+                setStartMode('fresh');
 
                 // Set the session goal using SessionContextManager. With no chat
                 // open (home screen), only remember the goal — the first message
@@ -4288,17 +4431,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (questionInput) questionInput.addEventListener('input', syncPillHasText);
     syncPillHasText();
 
-    // Onboarding hands over the first question the learner picked. Prefill it,
-    // never auto-send, so they can edit it before asking.
+    // Onboarding (and the home page) hands over the first question the learner
+    // picked. Prefill it, never auto-send, in a fresh chat.
     try {
         const firstPrompt = sessionStorage.getItem('tm_first_prompt');
-        if (firstPrompt) {
-            sessionStorage.removeItem('tm_first_prompt');
+        const homePrompt = sessionStorage.getItem('tm_home_question');
+        sessionStorage.removeItem('tm_first_prompt');
+        sessionStorage.removeItem('tm_home_question');
+        const incomingPrompt = firstPrompt || homePrompt;
+        if (incomingPrompt) {
+            setStartMode('fresh');
             if (questionInput && !conversationIdInput.value) {
-                questionInput.value = firstPrompt;
+                questionInput.value = incomingPrompt;
                 syncPillHasText();
                 questionInput.focus();
-                questionInput.setSelectionRange(firstPrompt.length, firstPrompt.length);
+                questionInput.setSelectionRange(incomingPrompt.length, incomingPrompt.length);
             }
         }
     } catch (e) { /* storage blocked — chat just opens empty */ }

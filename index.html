@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta name="theme-color" content="#FAF9F6">
     <title>TutorMind — Stuck? Ask TutorMind.</title>
     <meta name="description"
         content="TutorMind is your AI tutor for homework, revision and exams. Ask anything — type it, snap it, upload it or say it — and work it out step by step.">
@@ -16,11 +17,12 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@600;700&family=Outfit:wght@400;500;600&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/tm-tokens.css?v=2026092803">
-    <link rel="stylesheet" href="assets/css/tm-ds.css?v=2026092803">
+    <link rel="stylesheet" href="assets/css/tm-tokens.css?v=2026122201">
+    <link rel="stylesheet" href="assets/css/tm-ds.css?v=2026122201">
+    <link rel="stylesheet" href="assets/css/tm-home.css?v=2026122202">
 </head>
 
-<body class="ds-page">
+<body>
     <script>
         (function () {
             var q = new URLSearchParams(location.search).get('theme');
@@ -31,470 +33,239 @@
     </script>
 
     <!-- ================= Navigation ================= -->
-    <header class="ds-nav">
-        <nav class="ds-nav__bar" aria-label="Main">
-            <a href="index" class="ds-logo"><img src="assets/logo-bridge.svg" alt="">TutorMind</a>
-            <div class="ds-nav__links">
-                <a class="ds-nav__link" href="#features">Features</a>
-                <a class="ds-nav__link" href="#how-it-works">How it works</a>
-                <a class="ds-nav__link" href="#subjects">Subjects</a>
-                <a class="ds-nav__link" href="login">Log in</a>
-            </div>
+    <header class="hm-nav">
+        <a href="index" class="ds-logo"><img src="assets/logo-bridge.svg" alt="">TutorMind</a>
+        <nav class="hm-nav__links" aria-label="Main">
+            <a class="hm-nav__link hm-nav__wide" href="#how">See it work</a>
+            <a class="hm-nav__link hm-nav__wide" href="#faq">Questions</a>
+            <a class="hm-nav__link" href="login">Log in</a>
             <button class="ds-icon-btn" type="button" data-ds-theme aria-label="Dark mode">
-                <svg class="ds-i">
-                    <use href="#i-moon" />
-                </svg>
+                <svg class="ds-i"><use href="#i-moon" /></svg>
             </button>
-            <a href="register" class="ds-btn ds-btn--cta ds-btn--sm ds-nav__cta">Start learning <svg
-                    class="ds-i ds-i-arrow">
-                    <use href="#i-arrow" />
-                </svg></a>
-            <button class="ds-icon-btn ds-nav__menu-btn" type="button" data-ds-menu-btn aria-controls="ds-menu"
-                aria-expanded="false" aria-label="Open menu">
-                <svg class="ds-i">
-                    <use href="#i-menu" />
-                </svg>
-            </button>
+            <a href="register" class="ds-btn ds-btn--secondary ds-btn--sm hm-nav__cta">Start free</a>
         </nav>
-        <div class="ds-menu" id="ds-menu" hidden>
-            <a class="ds-menu__link" href="#features">Features <svg class="ds-i">
-                    <use href="#i-arrow" />
-                </svg></a>
-            <a class="ds-menu__link" href="#how-it-works">How it works <svg class="ds-i">
-                    <use href="#i-arrow" />
-                </svg></a>
-            <a class="ds-menu__link" href="#subjects">Subjects <svg class="ds-i">
-                    <use href="#i-arrow" />
-                </svg></a>
-            <div class="ds-menu__actions">
-                <a href="register" class="ds-btn ds-btn--cta ds-btn--block">Start learning <svg class="ds-i ds-i-arrow">
-                        <use href="#i-arrow" />
-                    </svg></a>
-                <a href="login" class="ds-btn ds-btn--tertiary ds-btn--block">Log in</a>
-            </div>
-        </div>
     </header>
 
     <main>
         <!-- ================= Hero ================= -->
-        <section class="ds-hero">
-            <div class="ds-wrap ds-hero__grid">
-                <div class="ds-hero__copy">
-                    <!--<span class="ds-kicker">AI-powered learning</span>-->
-                    <h1 class="ds-h1">Stuck?<br>Ask <span class="ds-accent">TutorMind.</span></h1>
-                    <p class="ds-lede">Your AI tutor for homework, revision and exams. It walks you through the problem
-                        until it clicks, instead of just handing you the answer.</p>
-                    <form class="ds-ask" action="register" method="get" data-ds-ask>
-                        <button type="button" class="ds-ask__tool" aria-label="Ask with your voice"><svg class="ds-i">
-                                <use href="#i-mic" />
-                            </svg></button>
+        <section class="hm-hero">
+            <div class="hm-wrap">
+                <div class="hm-hero__top">
+                    <h1>Stuck?<br>Ask.</h1>
+                    <!-- The 3D arch: drawn by initBridge() in tm-ds.js -->
+                    <div class="hm-arch" data-ds-bridge aria-hidden="true">
+                        <div class="ds-hero__fallback"><img src="assets/logo-bridge.svg" alt=""></div>
+                    </div>
+                </div>
+                <div class="hm-hero__row">
+                    <p>TutorMind is an AI tutor for homework, revision and exams. It asks you back until the thing you're
+                        stuck on makes sense.</p>
+                    <form class="hm-ask hm-ask--big" action="register" method="get" data-home-ask>
                         <label class="ds-visually-hidden" for="hero-q">Your question</label>
-                        <input class="ds-ask__input" id="hero-q" name="q" type="text"
-                            placeholder="Ask TutorMind anything..." autocomplete="off">
-                        <button type="button" class="ds-ask__tool" aria-label="Attach a photo or file"><svg
-                                class="ds-i">
-                                <use href="#i-plus" />
-                            </svg></button>
-                        <button type="submit" class="ds-ask__send" aria-label="Ask"><svg class="ds-i">
-                                <use href="#i-send" />
-                            </svg></button>
+                        <input id="hero-q" name="q" type="text" placeholder="What are you stuck on?" autocomplete="off">
+                        <button type="submit" class="ds-btn ds-btn--primary">Ask</button>
                     </form>
-                    <div class="ds-chip-row" aria-label="Try asking">
-                        <button type="button" class="ds-chip" aria-pressed="false"
-                            data-fill="Help me solve 3x − 7 = 11">Solve an equation</button>
-                        <button type="button" class="ds-chip" aria-pressed="false"
-                            data-fill="Explain photosynthesis simply">Explain science</button>
-                        <button type="button" class="ds-chip" aria-pressed="false"
-                            data-fill="Help me revise for my biology test">Help me revise</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= The freeze ================= -->
+        <section class="hm-stage" id="how" aria-label="An example conversation: why ice floats">
+            <div class="hm-pin">
+                <svg class="hm-sea" aria-hidden="true">
+                    <rect class="hm-w" x="0" width="100%" height="100%" />
+                    <g class="hm-ice">
+                        <circle class="hm-was" />
+                        <g class="hm-bonds"></g>
+                        <g class="hm-mols"></g>
+                    </g>
+                </svg>
+                <div class="hm-sky" aria-hidden="true"><span>huh?</span><span>ohhh.</span></div>
+                <div class="hm-talk">
+                    <div class="hm-lines">
+                        <div class="hm-me"><span class="ds-visually-hidden">Student: </span>Why does ice float if it's literally solid water?</div>
+                        <div class="hm-ai">
+                            <svg class="hm-mark" width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+                                <path class="hm-mark__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
+                                <circle class="hm-mark__dot" cx="6" cy="30" r="2.5" />
+                                <circle class="hm-mark__dot" cx="34" cy="30" r="2.5" />
+                                <circle class="hm-mark__peak" cx="20" cy="8" r="3.4" />
+                            </svg>
+                            <p><span class="ds-visually-hidden">TutorMind: </span>Good thing to be bothered by. Guess first: when water freezes, do its molecules end up closer together, or further apart?</p>
+                        </div>
+                        <div class="hm-me"><span class="ds-visually-hidden">Student: </span>closer? solids are packed tight</div>
+                        <div class="hm-ai">
+                            <svg class="hm-mark" width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+                                <path class="hm-mark__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
+                                <circle class="hm-mark__dot" cx="6" cy="30" r="2.5" />
+                                <circle class="hm-mark__dot" cx="34" cy="30" r="2.5" />
+                                <circle class="hm-mark__peak" cx="20" cy="8" r="3.4" />
+                            </svg>
+                            <p><span class="ds-visually-hidden">TutorMind: </span>Most solids are. Now picture a full bottle of water left in the freezer. What happens to it?</p>
+                        </div>
+                        <div class="hm-me"><span class="ds-visually-hidden">Student: </span>it cracks. so it takes up MORE room?</div>
+                        <div class="hm-ai">
+                            <svg class="hm-mark" width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+                                <path class="hm-mark__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
+                                <circle class="hm-mark__dot" cx="6" cy="30" r="2.5" />
+                                <circle class="hm-mark__dot" cx="34" cy="30" r="2.5" />
+                                <circle class="hm-mark__peak" cx="20" cy="8" r="3.4" />
+                            </svg>
+                            <p><span class="ds-visually-hidden">TutorMind: </span>And nobody added any water. Same molecules, more space. So for its size, ice is…</p>
+                        </div>
+                        <div class="hm-me"><span class="ds-visually-hidden">Student: </span>lighter. so that's why it floats</div>
                     </div>
                 </div>
-
-                <div class="ds-hero__visual" data-ds-bridge>
-                    <div class="ds-hero__fallback"><img src="assets/logo-bridge.svg" alt=""></div>
-                    <div class="ds-float ds-float--a"><span class="ds-float__tag">You asked</span><b>Why is x² + 5x + 6
-                            = (x + 2)(x + 3)?</b></div>
-                    <div class="ds-float ds-float--b"><span class="ds-float__tag">Step 2 of 3</span><b>Find two numbers
-                            that add to 5…</b></div>
-                </div>
+                <p class="hm-note">Real ice takes up about 9% more room than the water it came from. We've drawn it bigger so you can see it.</p>
             </div>
         </section>
 
-        <!-- ================= Tagline band ================= -->
-        <section class="ds-band" aria-label="What TutorMind helps with">
-            <div class="ds-wrap ds-band__inner">
-                <p class="ds-band__title">Homework. Revision. Exams.<br><span class="ds-accent">TutorMind’s got
-                        you.</span></p>
-                <div class="ds-chip-row">
-                    <span class="ds-chip ds-chip--static">Maths</span>
-                    <span class="ds-chip ds-chip--static">Science</span>
-                    <span class="ds-chip ds-chip--static">English</span>
-                    <span class="ds-chip ds-chip--static">+ more</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ================= Ways to ask ================= -->
-        <section class="ds-section" id="features">
-            <div class="ds-wrap">
-                <div class="ds-section__head ds-reveal">
-                    <h2 class="ds-h2">Questions don’t always<br>come typed out.</h2>
-                    <p class="ds-lede">TutorMind works the way you study.</p>
-                </div>
-                <div class="ds-modes">
-                    <article class="ds-mode ds-mode--type ds-reveal">
-                        <div>
-                            <div class="ds-mode__icon"><svg class="ds-i">
-                                    <use href="#i-keyboard" />
-                                </svg></div>
-                            <h3 class="ds-mode__title" style="margin-top:14px">Type it.</h3>
-                            <p style="margin-top:10px">Ask a normal question, paste a problem, or explain what you’re
-                                stuck on in your own words.</p>
-                        </div>
-                        <div class="ds-keys" aria-hidden="true">
-                            <span class="ds-key" style="--i:0">W</span>
-                            <span class="ds-key" style="--i:1">h</span>
-                            <span class="ds-key" style="--i:2">y</span>
-                            <span class="ds-key ds-key--accent" style="--i:3">?</span>
-                        </div>
-                    </article>
-                    <article class="ds-mode ds-mode--snap ds-reveal" data-tilt="6">
-                        <div class="ds-mode__side">
-                            <div>
-                                <div class="ds-mode__icon"><svg class="ds-i">
-                                        <use href="#i-camera" />
-                                    </svg></div>
-                                <h3 class="ds-mode__title" style="margin-top:14px">Snap it.</h3>
-                                <p style="margin-top:8px">Take a photo of the question.</p>
-                            </div>
-                            <div class="ds-viewfinder ds-depth" aria-hidden="true"><i></i><i></i><i></i><i></i>3x − 7 =
-                                11<span class="ds-viewfinder__scan"></span></div>
-                        </div>
-                    </article>
-                    <article class="ds-mode ds-mode--upload ds-reveal" data-tilt="6">
-                        <div class="ds-mode__side">
-                            <div>
-                                <div class="ds-mode__icon"><svg class="ds-i">
-                                        <use href="#i-upload" />
-                                    </svg></div>
-                                <h3 class="ds-mode__title" style="margin-top:14px">Upload it.</h3>
-                                <p style="margin-top:8px">Notes, worksheets, PDFs.</p>
-                            </div>
-                            <div class="ds-papers ds-depth" aria-hidden="true"><i></i><i></i><i>notes.pdf</i></div>
-                        </div>
-                    </article>
-                    <article class="ds-mode ds-mode--say ds-reveal">
-                        <div class="ds-mode__icon"><svg class="ds-i">
-                                <use href="#i-mic" />
-                            </svg></div>
-                        <div>
-                            <h3 class="ds-mode__title">Say it.</h3>
-                            <p style="margin-top:8px">Talk a concept through out loud with your AI tutor, like you would
-                                with a real one.</p>
-                        </div>
-                        <div class="ds-voice">
-                            <div class="ds-wavebars" data-count="16" aria-hidden="true"></div>
-                            <a class="ds-mic" href="register" aria-label="Try the voice tutor"><svg class="ds-i">
-                                    <use href="#i-mic" />
-                                </svg></a>
-                        </div>
-                    </article>
-                </div>
-            </div>
-        </section>
-
-        <!-- ================= Journey ================= -->
-        <section class="ds-stage ds-on-stage" id="how-it-works">
-            <div class="ds-wrap">
-                <div class="ds-section__head ds-reveal">
-                    <h2 class="ds-h2">From “huh?” to <span class="ds-accent">“ohhh.”</span></h2>
-                    <p class="ds-lede">Not just an answer. A way through the problem.</p>
-                </div>
-                <div class="ds-steps">
-                    <div class="ds-step">
-                        <div class="ds-step__copy">
-                            <span class="ds-step__label"><svg viewBox="0 0 40 40" aria-hidden="true">
-                                    <path class="ds-step__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
-                                    <circle class="ds-step__dot" cx="20" cy="8" r="3.5" />
-                                </svg>Ask</span>
-                            <h3 class="ds-step__title">Start with whatever’s confusing you.</h3>
-                            <p>Half a question is fine. “I don’t get this” is fine. TutorMind asks what you need to know
-                                first.</p>
-                        </div>
-                        <div class="ds-mock" aria-hidden="true">
-                            <div class="ds-mock__screen">
-                                <div class="ds-bubble ds-bubble--me">Why does ice float if it’s literally solid water??
-                                </div>
-                                <div class="ds-mock__meta"><img src="assets/logo-bridge.svg" alt="">TutorMind is
-                                    thinking…</div>
-                                <div class="ds-bubble ds-bubble--tutor">Good question. Quick check first: what do you
-                                    think happens to water molecules when it freezes? Do they get closer or further
-                                    apart?</div>
-                            </div>
+        <!-- ================= Bring it however it comes ================= -->
+        <section class="hm-bring hm-wrap">
+            <h2>Bring it however it comes.</h2>
+            <div class="hm-things">
+                <figure class="hm-th hm-typed">
+                    <div class="hm-obj">
+                        <p>i dont get why you flip the sign when you divide by a negative</p>
+                    </div>
+                    <figcaption><b>Type it</b> in your own words. Half a question is fine.</figcaption>
+                </figure>
+                <figure class="hm-th hm-snap">
+                    <div class="hm-obj">
+                        <svg viewBox="0 0 260 170" role="img" aria-label="A photo of a worksheet question">
+                            <g transform="rotate(-4 130 85)">
+                                <rect x="22" y="14" width="216" height="142" class="hm-sheet" />
+                                <g class="hm-rules" stroke-width="1">
+                                    <path d="M22 48H238M22 76H238M22 104H238M22 132H238" />
+                                </g>
+                                <text x="40" y="70" class="hm-hand">4.  3x − 7 = 11</text>
+                                <text x="66" y="98" class="hm-hand">3x = 4 ?</text>
+                                <path d="M62 104c22 5 50 4 76-1" class="hm-scr" />
+                            </g>
+                        </svg>
+                    </div>
+                    <figcaption><b>Snap it.</b> Worksheet, textbook, your own working.</figcaption>
+                </figure>
+                <figure class="hm-th hm-up">
+                    <div class="hm-obj">
+                        <div class="hm-file">
+                            <svg class="hm-file__icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 3.500h7l4 4V20.500H7zM14 3.500v4h4M9.500 12.500h6M9.500 16h4" />
+                            </svg>
+                            <span><b>Week 6 lecture.pptx</b>41 slides</span>
                         </div>
                     </div>
-                    <div class="ds-step">
-                        <div class="ds-step__copy">
-                            <span class="ds-step__label"><svg viewBox="0 0 40 40" aria-hidden="true">
-                                    <path class="ds-step__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
-                                    <circle class="ds-step__dot" cx="20" cy="8" r="3.5" />
-                                </svg>Understand</span>
-                            <h3 class="ds-step__title">It breaks it down, one step at a time.</h3>
-                            <p>Each step builds on the one before, and TutorMind checks you’re with it before moving on.
-                            </p>
-                        </div>
-                        <div class="ds-mock" aria-hidden="true">
-                            <div class="ds-mock__screen">
-                                <ol class="ds-mock__steps">
-                                    <li class="is-done"><span>1</span><span>Freezing locks molecules into a hexagonal
-                                            lattice.</span></li>
-                                    <li class="is-now"><span>2</span><span>The lattice holds them <b>further apart</b>
-                                            than in liquid water.</span></li>
-                                    <li><span>3</span><span>Same mass, more volume → lower density.</span></li>
-                                </ol>
-                                <div class="ds-ask" style="margin-top:6px">
-                                    <span class="ds-ask__input" style="color:var(--ds-stage-ink-2)">So it’s less dense
-                                        because…</span>
-                                    <span class="ds-ask__send"><svg class="ds-i">
-                                            <use href="#i-send" />
-                                        </svg></span>
-                                </div>
-                            </div>
-                        </div>
+                    <figcaption><b>Upload it.</b> Slides, notes and PDFs.</figcaption>
+                </figure>
+                <figure class="hm-th hm-say">
+                    <div class="hm-obj">
+                        <svg viewBox="0 0 300 60" aria-hidden="true">
+                            <rect x="0" y="27.0" width="4" height="6.0" rx="2" />
+                            <rect x="8" y="9.5" width="4" height="41.1" rx="2" />
+                            <rect x="16" y="6.9" width="4" height="46.1" rx="2" />
+                            <rect x="24" y="19.4" width="4" height="21.2" rx="2" />
+                            <rect x="32" y="20.8" width="4" height="18.3" rx="2" />
+                            <rect x="40" y="17.8" width="4" height="24.4" rx="2" />
+                            <rect x="48" y="23.6" width="4" height="12.7" rx="2" />
+                            <rect x="56" y="27.0" width="4" height="6.0" rx="2" />
+                            <rect x="64" y="22.1" width="4" height="15.7" rx="2" />
+                            <rect x="72" y="16.3" width="4" height="27.4" rx="2" />
+                            <rect x="80" y="20.7" width="4" height="18.6" rx="2" />
+                            <rect x="88" y="18.4" width="4" height="23.2" rx="2" />
+                            <rect x="96" y="6.1" width="4" height="47.9" rx="2" />
+                            <rect x="104" y="9.7" width="4" height="40.6" rx="2" />
+                            <rect x="112" y="26.2" width="4" height="7.5" rx="2" />
+                            <rect x="120" y="9.4" width="4" height="41.2" rx="2" />
+                            <rect x="128" y="7.9" width="4" height="44.1" rx="2" />
+                            <rect x="136" y="20.4" width="4" height="19.1" rx="2" />
+                            <rect x="144" y="21.1" width="4" height="17.8" rx="2" />
+                            <rect x="152" y="19.4" width="4" height="21.2" rx="2" />
+                            <rect x="160" y="25.1" width="4" height="9.9" rx="2" />
+                            <rect x="168" y="26.9" width="4" height="6.3" rx="2" />
+                            <rect x="176" y="20.6" width="4" height="18.8" rx="2" />
+                            <rect x="184" y="14.9" width="4" height="30.1" rx="2" />
+                            <rect x="192" y="20.7" width="4" height="18.7" rx="2" />
+                            <rect x="200" y="17.4" width="4" height="25.3" rx="2" />
+                            <rect x="208" y="5.3" width="4" height="49.3" rx="2" />
+                            <rect x="216" y="10.0" width="4" height="39.9" rx="2" />
+                            <rect x="224" y="25.5" width="4" height="9.1" rx="2" />
+                            <rect x="232" y="9.5" width="4" height="41.1" rx="2" />
+                            <rect x="240" y="9.1" width="4" height="41.9" rx="2" />
+                            <rect x="248" y="21.4" width="4" height="17.1" rx="2" />
+                            <rect x="256" y="21.5" width="4" height="16.9" rx="2" />
+                            <rect x="264" y="21.1" width="4" height="17.9" rx="2" />
+                            <rect x="272" y="26.4" width="4" height="7.1" rx="2" />
+                            <rect x="280" y="26.6" width="4" height="6.8" rx="2" />
+                            <rect x="288" y="19.1" width="4" height="21.8" rx="2" />
+                            <rect x="296" y="13.7" width="4" height="32.7" rx="2" />
+                        </svg>
                     </div>
-                    <div class="ds-step">
-                        <div class="ds-step__copy">
-                            <span class="ds-step__label"><svg viewBox="0 0 40 40" aria-hidden="true">
-                                    <path class="ds-step__arch" d="M6 30 C 6 20, 14 12, 20 12 C 26 12, 34 20, 34 30" />
-                                    <circle class="ds-step__dot" cx="20" cy="8" r="3.5" />
-                                </svg>Practice</span>
-                            <h3 class="ds-step__title">Test yourself until it actually sticks.</h3>
-                            <p>Quick checks and practice questions, shaped around exactly what you just got stuck on.
-                            </p>
-                        </div>
-                        <div class="ds-mock" aria-hidden="true">
-                            <div class="ds-mock__screen">
-                                <div class="ds-progress"><span>Question 3 of 5</span><span
-                                        class="ds-progress__track"><span class="ds-progress__fill"
-                                            style="display:block"></span></span></div>
-                                <p class="ds-quiz__q">Which is denser at 0 °C?</p>
-                                <div class="ds-quiz__opt is-correct">Liquid water <svg class="ds-i">
-                                        <use href="#i-check" />
-                                    </svg></div>
-                                <div class="ds-quiz__opt">Ice</div>
-                                <div class="ds-quiz__opt">They’re the same</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <figcaption><b>Say it.</b> Talk it through out loud and hear the answers back.</figcaption>
+                </figure>
             </div>
         </section>
 
-        <!-- ================= Subjects ================= -->
-        <section class="ds-stage ds-on-stage" id="subjects">
-            <div class="ds-wrap">
-                <div class="ds-section__head ds-section__head--row ds-reveal">
-                    <div style="display:grid;gap:14px">
-                        <h2 class="ds-h2">Learn almost anything.</h2>
-                        <p class="ds-lede">Pick a subject, or just ask. TutorMind figures out the rest.</p>
-                    </div>
-                    <a class="ds-link" href="register">Explore all subjects <svg class="ds-i">
-                            <use href="#i-arrow" />
-                        </svg></a>
-                </div>
-                <div class="ds-subjects">
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-cube">
-                                <span>x²</span><span>π</span><span>√</span><span>∑</span><span>∫</span><span>÷</span>
-                            </div>
-                        </div>
-                        <h3 class="ds-card__title">Mathematics</h3>
-                        <p class="ds-subject__topics">Algebra, calculus and geometry</p>
-                    </a>
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-wave"></div>
-                        </div>
-                        <h3 class="ds-card__title">Physics</h3>
-                        <p class="ds-subject__topics">Mechanics, waves and electricity</p>
-                    </a>
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-atom"><span class="ds-atom__core"></span><span
-                                    class="ds-atom__orbit"><i></i></span><span
-                                    class="ds-atom__orbit"><i></i></span><span class="ds-atom__orbit"><i></i></span>
-                            </div>
-                        </div>
-                        <h3 class="ds-card__title">Chemistry</h3>
-                        <p class="ds-subject__topics">Organic, atoms and reactions</p>
-                    </a>
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-helix"></div>
-                        </div>
-                        <h3 class="ds-card__title">Biology</h3>
-                        <p class="ds-subject__topics">Cells, genetics and ecology</p>
-                    </a>
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-stack"><i></i><i></i><i>&lt;/&gt;</i></div>
-                        </div>
-                        <h3 class="ds-card__title">Computer Science</h3>
-                        <p class="ds-subject__topics">Programming, logic and data</p>
-                    </a>
-                    <a class="ds-card ds-subject" href="register" data-tilt="7">
-                        <div class="ds-art">
-                            <div class="ds-obj ds-book"><span class="ds-book__cover"></span><span
-                                    class="ds-book__half ds-book__half--l"></span><span
-                                    class="ds-book__half ds-book__half--r"></span><span class="ds-book__page"></span>
-                            </div>
-                        </div>
-                        <h3 class="ds-card__title">English</h3>
-                        <p class="ds-subject__topics">Writing, grammar and literature</p>
-                    </a>
-                </div>
+        <!-- ================= People get stuck on all sorts ================= -->
+        <section class="hm-asks">
+            <div class="hm-wrap">
+                <h2>People get stuck on all sorts.</h2>
+                <p class="hm-sub">Pick one to put it in the box, or bring your own.</p>
+                <ul>
+                    <li><button type="button" data-fill="Why is the sky blue but sunsets are red?">Why is the sky blue but sunsets are red?<span>Physics</span></button></li>
+                    <li><button type="button" data-fill="How do I factor x² + 5x + 6?">How do I factor x² + 5x + 6?<span>Maths</span></button></li>
+                    <li><button type="button" data-fill="What makes a covalent bond hold?">What makes a covalent bond hold?<span>Chemistry</span></button></li>
+                    <li><button type="button" data-fill="Is my thesis statement actually arguing something?">Is my thesis statement actually arguing something?<span>English</span></button></li>
+                    <li><button type="button" data-fill="Why do cells divide?">Why do cells divide?<span>Biology</span></button></li>
+                    <li><button type="button" data-fill="Why does my recursion never stop?">Why does my recursion never stop?<span>Computer science</span></button></li>
+                </ul>
             </div>
         </section>
 
-        <!-- ================= Everything you need ================= -->
-        <section class="ds-section">
-            <div class="ds-wrap">
-                <div class="ds-section__head ds-reveal">
-                    <span class="ds-kicker">Features</span>
-                    <h2 class="ds-h2">Everything you need<br>to study better.</h2>
-                </div>
-                <div class="ds-features">
-                    <article class="ds-card ds-card--featured ds-reveal" data-tilt="6"><span
-                            class="ds-card__kind">Questions</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Ask anything</h3>
-                            <p class="ds-card__body">Any subject, any level, in your own words.</p>
-                        </div>
-                    </article>
-                    <article class="ds-card ds-reveal" data-tilt="6"><span class="ds-card__kind">Walkthroughs</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Step-by-step</h3>
-                            <p class="ds-card__body">Guided walkthroughs, not answer dumps.</p>
-                        </div>
-                    </article>
-                    <article class="ds-card ds-reveal" data-tilt="6"><span class="ds-card__kind">Voice</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Voice tutor</h3>
-                            <p class="ds-card__body">Talk it through, hands-free.</p>
-                        </div>
-                    </article>
-                    <article class="ds-card ds-reveal" data-tilt="6"><span class="ds-card__kind">Your notes</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Upload notes</h3>
-                            <p class="ds-card__body">Turn your own notes into lessons and quizzes.</p>
-                        </div>
-                    </article>
-                    <article class="ds-card ds-reveal" data-tilt="6"><span class="ds-card__kind">Practice</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Practice mode</h3>
-                            <p class="ds-card__body">Quick checks that adapt as you improve.</p>
-                        </div>
-                    </article>
-                    <article class="ds-card ds-reveal" data-tilt="6"><span class="ds-card__kind">Library</span>
-                        <div class="ds-depth-sm">
-                            <h3 class="ds-card__title">Saved study</h3>
-                            <p class="ds-card__body">Pick up exactly where you left off.</p>
-                        </div>
-                    </article>
-                </div>
+        <!-- ================= Will it just give me the answer? ================= -->
+        <section class="hm-promise hm-wrap" id="faq">
+            <div class="hm-no">
+                <h2>Will it just give me the answer?</h2>
+                <p class="hm-huge">No.</p>
+                <p>TutorMind asks you things, waits, and works from what you say. When you get it wrong it finds out why.
+                    That way it's still in your head on exam day.</p>
             </div>
+            <dl class="hm-faq">
+                <dt>Is it free?</dt>
+                <dd>Yes, you can get started for free.</dd>
+                <dt>Can I upload homework?</dt>
+                <dd>Yes. Add a photo, PDF or document and TutorMind will work through it with you.</dd>
+                <dt>Can I talk instead of typing?</dt>
+                <dd>Yes. The voice tutor lets you ask questions and talk ideas through out loud.</dd>
+            </dl>
         </section>
 
-        <!-- ================= Personalized ================= -->
-        <section class="ds-section" style="padding-top:0">
-            <div class="ds-wrap ds-split">
-                <div class="ds-card ds-profile ds-reveal" data-tilt="5" aria-label="Example learning profile">
-                    <div class="ds-profile__row">
-                        <span class="ds-profile__label">How you like things explained</span>
-                        <div class="ds-chip-row">
-                            <span class="ds-chip ds-chip--static is-on">Examples first</span>
-                            <span class="ds-chip ds-chip--static">Visual</span>
-                            <span class="ds-chip ds-chip--static is-on">Step-by-step</span>
-                            <span class="ds-chip ds-chip--static">Big picture</span>
-                        </div>
-                    </div>
-                    <div class="ds-profile__row">
-                        <label class="ds-profile__label" for="pace">Pace</label>
-                        <input class="ds-range" id="pace" type="range" min="0" max="100" value="40">
-                        <div class="ds-profile__scale"><span>Take it slow</span><span>Keep it moving</span></div>
-                    </div>
-                </div>
-                <div class="ds-section__head ds-reveal" style="margin:0">
-                    <span class="ds-kicker">Personalized learning</span>
-                    <h2 class="ds-h2">TutorMind adapts to how you learn.</h2>
-                    <p class="ds-lede">It remembers what trips you up, how you like things explained, and how fast you
-                        want to go, then adjusts every session.</p>
-                    <div><a href="register" class="ds-btn ds-btn--secondary">Build your profile <svg
-                                class="ds-i ds-i-arrow">
-                                <use href="#i-arrow" />
-                            </svg></a></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ================= FAQ ================= -->
-        <section class="ds-section" style="padding-top:0" id="faq">
-            <div class="ds-wrap ds-split" style="align-items:start">
-                <div class="ds-section__head ds-reveal">
-                    <h2 class="ds-h2">Questions?</h2>
-                    <p class="ds-lede">The quick answers.</p>
-                </div>
-                <div class="ds-faq ds-reveal">
-                    <details class="ds-faq__item">
-                        <summary>Is TutorMind free?<span class="ds-faq__plus" aria-hidden="true"></span></summary>
-                        <p>Yes, you can get started for free.</p>
-                    </details>
-                    <details class="ds-faq__item">
-                        <summary>Can I upload homework?<span class="ds-faq__plus" aria-hidden="true"></span></summary>
-                        <p>Yes. Snap a photo or upload a PDF or document, and TutorMind will work through it with you.
-                        </p>
-                    </details>
-                    <details class="ds-faq__item">
-                        <summary>Will it just give me the answers?<span class="ds-faq__plus" aria-hidden="true"></span>
-                        </summary>
-                        <p>No, on purpose. TutorMind guides you to work it out yourself, because that’s what makes it
-                            stick on exam day.</p>
-                    </details>
-                    <details class="ds-faq__item">
-                        <summary>Can I talk to it instead of typing?<span class="ds-faq__plus"
-                                aria-hidden="true"></span></summary>
-                        <p>Yes. The voice tutor lets you ask questions and talk ideas through out loud.</p>
-                    </details>
-                </div>
-            </div>
-        </section>
-
-        <!-- ================= CTA ================= -->
-        <section class="ds-wrap">
-            <div class="ds-cta ds-reveal">
-                <h2 class="ds-h2">Ready to learn differently?</h2>
-                <p class="ds-lede">Learning starts with one question.</p>
-                <a href="register" class="ds-btn ds-btn--cta">Start learning <svg class="ds-i ds-i-arrow">
-                        <use href="#i-arrow" />
-                    </svg></a>
+        <!-- ================= Closing ask ================= -->
+        <section class="hm-end" id="ask">
+            <div class="hm-wrap">
+                <h2>So, what are you stuck on?</h2>
+                <form class="hm-ask hm-ask--big" action="register" method="get" data-home-ask>
+                    <label class="ds-visually-hidden" for="closing-q">Your question</label>
+                    <input id="closing-q" name="q" type="text" placeholder="Ask anything" autocomplete="off">
+                    <button type="submit" class="ds-btn ds-btn--primary">Ask</button>
+                </form>
+                <p>Your question comes with you when you sign up.</p>
             </div>
         </section>
     </main>
 
-    <footer class="ds-footer">
-        <div class="ds-wrap ds-footer__inner">
-            <a href="index" class="ds-logo"><img src="assets/logo-bridge.svg" alt="">TutorMind</a>
-            <nav class="ds-footer__links" aria-label="Footer">
-                <a href="features">Features</a>
-                <a href="#how-it-works">How it works</a>
-                <a href="login">Log in</a>
-                <a href="register">Sign up</a>
-            </nav>
-        </div>
+    <footer class="hm-foot hm-wrap">
+        <span class="ds-logo"><img src="assets/logo-bridge.svg" alt="">TutorMind</span>
+        <nav aria-label="Footer">
+            <a href="features">Features</a>
+            <a href="login">Log in</a>
+            <a href="register">Sign up</a>
+        </nav>
     </footer>
 
+    <script src="assets/js/tm-ds.js?v=2026122202"></script>
+    <script src="assets/js/tm-home.js?v=2026122202"></script>
+    <!-- Last, so the page never waits for it. tm-ds.js starts the arch on DOMContentLoaded, once this has loaded. -->
     <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
-    <script src="assets/js/tm-ds.js?v=2026092803"></script>
 </body>
 
 </html>

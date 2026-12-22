@@ -669,6 +669,7 @@
         localStorage.removeItem(STORE_KEY);
         var prompt = ($('first-prompt').value || '').trim();
         if (!UPDATE && prompt) sessionStorage.setItem('tm_first_prompt', prompt.slice(0, 500));
+        sessionStorage.removeItem('tm_home_question');
       } catch (e) { /* storage blocked — chat simply opens empty */ }
       btn.textContent = UPDATE ? 'Saved' : 'Your tutor is ready';
       scene('grant');
@@ -710,6 +711,13 @@
     if (typeof prefs.country === 'string') state.country = prefs.country;
     if (prefs.responseStyle === 'detailed' || prefs.responseStyle === 'concise') state.responseStyle = prefs.responseStyle;
     if (UPDATE) enterUpdateMode(); else restore();
+    // A question typed on the homepage arrives here until the last step's box is filled.
+    if (!firstPrompt) {
+      try {
+        var homeQuestion = sessionStorage.getItem('tm_home_question');
+        if (homeQuestion) firstPrompt = homeQuestion;
+      } catch (e) { /* storage blocked: the suggestion list fills in as usual */ }
+    }
     sanitize();
 
     renderPrograms();

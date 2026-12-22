@@ -82,7 +82,7 @@ $helpTopics = [
                 <li><strong>building</strong> something with them</li>
                 <li><strong>predicting</strong> with them</li>
              </ul>
-             <p>Each dot fills in as you make one of those contacts in the conversation. When all three are filled, the chip says <strong>Encoded</strong>.</p>'],
+             <p>Each dot fills in as you make one of those contacts in the conversation. The words beside the dots show what to try next: <strong>Next: connect it</strong>, <strong>Next: build with it</strong>, or <strong>Next: make a prediction</strong>. When all three are filled, it reads <strong>All three done</strong>.</p>'],
         'fill-dots' => ['How do I fill them in?',
             '<p>By joining in. Offer your own comparison when the tutor asks what an idea reminds you of, try the exercises, and make your guess before a step is revealed. The dots follow what you do, not how long you spend.</p>'],
     ]],
