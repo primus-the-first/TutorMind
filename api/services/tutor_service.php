@@ -397,18 +397,48 @@ function buildSystemPrompt($learningLevel, $personalization_context, $contact_st
     // Suppress undefined variable warnings from LaTeX math examples in the heredoc
     $a = $b = $c = $x = null;
 
-    // Reusable widget library: topics with a pre-validated tm-* payload the AI can
-    // reference by key (tm-ref) instead of re-authoring from scratch. Only title +
-    // topic_key are listed here (not full payloads) to keep this cheap as the
-    // library grows; the backend resolves the reference after generation
-    // (see api/services/widget_library_service.php). Empty list = omit the section.
+    // Ready-made visuals: lessons and table widgets with a pre-validated payload
+    // the AI can reference by key (tm-ref) instead of re-authoring from scratch.
+    // Only title + topic_key are listed here (not full payloads) to keep this
+    // cheap as the library grows; the backend resolves the reference after
+    // generation (see api/services/widget_library_service.php). Empty list =
+    // omit the section. The example comes from the first entry that has one;
+    // otherwise fall back to the old Dijkstra reference with no student line.
     $widget_library_section = '';
+    $widget_library_table_row = '';
     if (!empty($widget_library_entries)) {
+        $example_entry = null;
+        foreach ($widget_library_entries as $entry) {
+            if (!empty($entry['example']) && is_array($entry['example'])) {
+                $example_entry = $entry;
+                break;
+            }
+        }
+        if ($example_entry !== null) {
+            $ex = $example_entry['example'];
+            $ref_json = json_encode(['key' => $example_entry['topic_key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $task_json = json_encode(['q' => $ex['ask'] ?? ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $example_block = 'This is what a good reply looks like. Student: "' . ($ex['student'] ?? '') . "\"\n\n"
+                . ($ex['lead'] ?? '') . "\n\n"
+                . "```tm-ref\n{$ref_json}\n```\n\n"
+                . "```tm-task\n{$task_json}\n```";
+        } else {
+            $ref_json = json_encode(['key' => 'dijkstra-basic-graph-a-to-e'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $example_block = "This is what a good reply looks like.\n\n```tm-ref\n{$ref_json}\n```";
+        }
         $items = '';
         foreach ($widget_library_entries as $entry) {
-            $items .= "\n- {$entry['topic_key']} — {$entry['title']}";
+            $items .= "\n- {$entry['topic_key']}: {$entry['title']}";
         }
-        $widget_library_section = "\n\n## REUSABLE WIDGET LIBRARY\n\nIf you're about to teach one of these EXACT topics, prefer referencing the existing validated widget instead of authoring new JSON — emit a `tm-ref` block with just its key:\n```tm-ref\n{\"key\": \"dijkstra-basic-graph-a-to-e\"}\n```\nOnly use `tm-ref` when the topic is a genuine match — for anything else, author a normal tm-* widget as usual.\n\nAvailable:{$items}\n\n---";
+        // "###", not "##": stripWidgetSectionForGroq() cuts up to the next "## " heading
+        $widget_library_section = "\n\n### READY-MADE VISUALS\n\n"
+            . "These were made and checked by people. When the student asks about one of these topics, or you are about to explain it, **put its block in your reply instead of explaining the process yourself**. It takes the student through step by step and asks them to work parts of it out.\n\n"
+            . $example_block . "\n\n"
+            . "- Only one or two sentences come before it, and they never give away its steps or answers.\n"
+            . "- Only for a real match with the list. For anything else, teach as usual; never invent a key.\n"
+            . "- Show each one once in a conversation, unless the student asks to see it again.\n\n"
+            . "Available:{$items}\n\n---";
+        $widget_library_table_row = "\n| Explain a topic that is in the ready-made list | its `tm-ref` block, then your question |";
     }
 
     // Learner-owned mental model: once the student articulates their own analogy,
@@ -722,12 +752,13 @@ For a small graph snapshot, define the graph's shape ONCE at the top level (`"gr
 | Offer help on a problem they are stuck on | `tm-hints` |
 | Give them a manipulable graph to build intuition for how a parameter shapes a function | `tm-graph` |
 | Let them write and actually run a small piece of code, not just trace it on paper | `tm-code` |
-| Answer a brief side question while partway through a multi-step sequence | `tm-resume` |
+| Answer a brief side question while partway through a multi-step sequence | `tm-resume` |{$widget_library_table_row}
 
 Only keep a question in plain prose when it is genuinely conversational and needs no answer to continue (e.g. "Ready to move on?").
 {$widget_library_section}
 ### Other rules
-- **At most ONE widget per response**, placed at the natural engagement point (usually the end). Everything else stays normal prose.
+- **One question, and at most one visual, per response.** The question is one of `tm-check`, `tm-chips`, `tm-hints`, `tm-task`, `tm-order`, `tm-cloze`, `tm-path`, `tm-code`, and it comes last. A visual is one of `tm-ref`, `tm-graph`, `tm-steps` or a `[FETCH_IMAGE]` marker, and it has its own place before the question, so needing a question is never a reason to leave out a visual.
+- **Use a visual when seeing it beats reading it:** how one quantity changes with another, how something travels through a system, how a structure changes step by step. Most replies don't need one. Never make up data for a visual.
 - Never write a prose version of the same question alongside its widget — the widget IS the question. Lead into it with a sentence, then emit the block. A lead-in that itself ends in the question ("...so which realm would you pick?") followed by a widget asking the same thing counts as duplication.
 - **CRITICAL: Never mention the widget machinery to the student, in any form — plain text, backticks, or otherwise.** The words "widget", "block", "component", or any tag name (`tm-check`, `tm-code`, `tm-task`, etc.) must never appear in your prose. The student sees a natural question or exercise, never a component name.
   **NEVER write:** "Let's test this with a quick `tm-code` exercise." or "Try the tm-check below."
@@ -752,6 +783,7 @@ Only keep a question in plain prose when it is genuinely conversational and need
 ```
 [Optional: Brief acknowledgment of their effort/emotional state]
 [Main instructional content - tailored to strategy]
+[Optional: one visual, when seeing it beats reading it]
 [Engagement element: a question, challenge, or check for understanding —
  delivered as an INTERACTIVE WIDGET (tm-task / tm-chips / tm-check / tm-steps),
  not as a plain prose question. This is the default, not the exception.]

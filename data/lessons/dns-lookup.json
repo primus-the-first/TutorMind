@@ -1,0 +1,47 @@
+{
+  "key": "dns-lookup",
+  "topic": "How DNS finds a website's address: what happens when you type in a website name",
+  "checked": "",
+  "example": {
+    "student": "what actually happens when i type in a website?",
+    "lead": "Before any page can load, your laptop has to turn that name into a number. Go through it once, and make the choices it has to make.",
+    "ask": "In your own words, why does the resolver have to ask more than one server?"
+  },
+  "title": "Finding www.example.com",
+  "about": "Your laptop, a resolver, three kinds of name server and a website",
+  "note": "Simplified. Resolvers save answers too, so they can often skip some of these steps.",
+  "cast": {
+    "pc":   {"name": "Your laptop", "short": ["Laptop"], "art": "laptop", "sub": [[0, "Has no address yet"], [7, "Has 203.0.113.10"]], "at": {"wide": [0.12, 0.62], "phone": [0.21, 0.77]}},
+    "res":  {"name": "Resolver", "short": ["Resolver"], "art": "finder", "at": {"wide": [0.38, 0.44], "phone": [0.36, 0.49]}},
+    "root": {"name": "Root server", "short": ["Root"], "art": "servers", "size": 4, "at": {"wide": [0.645, 0.26], "phone": [0.24, 0.2]}},
+    "com":  {"name": ".com server", "short": [".com"], "art": "servers", "size": 3, "at": {"wide": [0.87, 0.33], "phone": [0.78, 0.2]}},
+    "ns":   {"name": "Name server", "short": ["Name", "server"], "art": "servers", "size": 2, "sub": [[0, "for example.com"]], "at": {"wide": [0.85, 0.73], "phone": [0.81, 0.49]}},
+    "web":  {"name": "Website", "short": ["Website"], "art": "site", "sub": [[0, "www.example.com"]], "at": {"wide": [0.52, 0.82], "phone": [0.74, 0.83]}}
+  },
+  "links": [["pc", "res"], ["res", "root"], ["res", "com"], ["res", "ns"], ["pc", "web"]],
+  "steps": [
+    {"look": ["pc"], "say": "You type www.example.com. Your laptop can’t send anything to a name, though. It needs a number, called an IP address."},
+    {"say": "Your laptop asks the resolver.", "ask": {"text": "Who should your laptop ask for that number? Tap one.", "tap": {"from": "pc", "right": "res", "wrong": {"web": "You’d need its address to reach it, and the address is what’s missing.", "other": "That one only knows part of the answer. Your laptop wants someone who’ll chase down all of it."}}}},
+    {"look": ["pc", "res"], "send": [["pc", "res", "www.example.com?"]], "say": "Finding addresses is the resolver’s whole job. Your internet provider usually runs one for you."},
+    {"look": ["res", "root"], "send": [["res", "root", "www.example.com?"]], "say": "The resolver starts at the top, with a root server.", "ask": {"text": "The root server doesn’t have the address. It only looks at how the name ends. What can it tell the resolver?", "options": [
+      {"text": "Where the .com servers are", "right": true},
+      {"text": "The address anyway", "hint": "It really doesn’t have it. No single list could keep up with every site. Look at the end of the name."},
+      {"text": "That the site isn’t real", "hint": "It can’t know that. It only knows about endings, like .org or .net. What’s the ending here?"}]}},
+    {"look": ["res", "root"], "send": [["root", "res", "Ask the .com server"]], "say": "So it points to the servers that look after every name ending in .com."},
+    {"look": ["res", "com"], "send": [["res", "com", "www.example.com?"], ["com", "res", "Ask its name server"]], "say": "The .com server doesn’t have the address either. But it knows which server looks after example.com."},
+    {"look": ["res", "ns"], "send": [["res", "ns", "www.example.com?"], ["ns", "res", "203.0.113.10"]], "say": "This one keeps example.com’s own records, so it has the address. It also says how long to keep it: 5 minutes."},
+    {"look": ["pc", "res"], "send": [["res", "pc", "203.0.113.10"]], "say": "The resolver passes it on. Your laptop and the resolver both save a copy."},
+    {"look": ["pc", "web"], "send": [["pc", "web", "Page, please"], ["web", "pc", "Here it is"]], "say": "Now your laptop can reach the website. All of that usually takes a fraction of a second."}
+  ],
+  "end": {
+    "text": "You close the tab, then open the same site a minute later. Who does your laptop ask for the address this time?",
+    "options": [
+      {"text": "All of them again", "say": "That’s a lot of asking for something it just found out. What did it save?"},
+      {"text": "Just the resolver", "say": "The resolver does have a copy. Does anyone closer have one?"},
+      {"text": "Nobody", "say": "Yes. Its copy is good for 5 minutes, so there’s nothing to ask.", "right": true}
+    ],
+    "label": "Second visit",
+    "divider": "A minute later",
+    "step": {"look": ["pc", "web"], "send": [["pc", "web", "Page, please"], ["web", "pc", "Here it is"]], "say": "It already has the address, so it goes straight to the website."}
+  }
+}

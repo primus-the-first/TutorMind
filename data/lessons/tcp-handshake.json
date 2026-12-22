@@ -1,0 +1,44 @@
+{
+  "key": "tcp-handshake",
+  "topic": "The TCP three-way handshake: how two computers open a connection (SYN, SYN-ACK, ACK)",
+  "checked": "",
+  "example": {
+    "student": "why does tcp need three messages just to connect?",
+    "lead": "Two sounds like enough, doesn’t it? Go through it once and see what would be missing.",
+    "ask": "In your own words, what would go wrong if they stopped after two messages?"
+  },
+  "title": "Opening a connection",
+  "about": "Your laptop and a web server",
+  "note": "Simplified. Real starting numbers are random and much bigger.",
+  "cast": {
+    "pc":  {"name": "Your laptop", "short": ["Laptop"], "art": "laptop", "sub": [[0, "Not connected"], [5, "Connected"], [7, "Trying again"]], "at": {"wide": [0.2, 0.62], "phone": [0.27, 0.76]}},
+    "web": {"name": "Web server", "short": ["Web server"], "art": "site", "sub": [[0, "Not connected"], [5, "Connected"], [7, "Not connected"]], "at": {"wide": [0.8, 0.5], "phone": [0.73, 0.28]}}
+  },
+  "links": [["pc", "web"]],
+  "steps": [
+    {"say": "Your laptop wants a page from this server. Messages can get lost on the way, so first they both check that they can hear each other."},
+    {"look": ["pc", "web"], "send": [["pc", "web", "SYN 100"]], "say": "Your laptop goes first. SYN means “let’s start”, and 100 is the number it’ll count from, so the server can tell if anything goes missing."},
+    {"look": ["pc", "web"], "say": "The server answers.", "ask": {"text": "The server got it. What should it send back?", "options": [
+      {"text": "“Got it”, and a SYN of its own", "right": true},
+      {"text": "The page", "hint": "Too soon. The server doesn’t know yet if its messages reach your laptop."},
+      {"text": "Nothing yet", "hint": "Then your laptop would never find out that its message arrived."}]}},
+    {"look": ["pc", "web"], "send": [["web", "pc", "SYN 300, ACK 101"]], "say": "Two things in one message. ACK 101 means “I got 100, so 101 is next”. SYN 300 is the number the server will count from."},
+    {"look": ["pc", "web"], "say": "The server is still waiting to hear back.", "ask": {"text": "Your laptop now knows that messages get through both ways. Does the server know that too?", "options": [
+      {"text": "No, not yet", "right": true},
+      {"text": "Yes, it got the SYN", "hint": "That shows messages can reach the server. What about the ones it sends out?"},
+      {"text": "Yes, it sent a reply", "hint": "Sending isn’t the same as arriving. Has the server heard anything since?"}]}},
+    {"look": ["pc", "web"], "send": [["pc", "web", "ACK 301"]], "say": "That’s what the third message is for. Now both sides know they’re being heard, so the connection is open."},
+    {"look": ["pc", "web"], "send": [["pc", "web", "Page, please"], ["web", "pc", "Here it is"]], "say": "Now the page can travel. If a piece goes missing, the numbers show which one to send again."}
+  ],
+  "end": {
+    "text": "Go back to the start. This time the server’s first reply gets lost on the way. What does your laptop do?",
+    "options": [
+      {"text": "Asks for the page anyway", "say": "It hasn’t heard anything back, so it can’t tell if anyone’s there. What could it try first?"},
+      {"text": "Sends the SYN again", "say": "Yes. After a short wait with no answer, it simply tries again.", "right": true},
+      {"text": "Gives up straight away", "say": "Lost messages are normal, so it’s built to cope with one. What would you do if a text got no answer?"}
+    ],
+    "label": "Second try",
+    "divider": "If the first reply was lost",
+    "step": {"look": ["pc", "web"], "send": [["pc", "web", "SYN 100"], ["web", "pc", "SYN 300, ACK 101"]], "say": "Same SYN, second try. This time the reply gets through, and they carry on from there."}
+  }
+}

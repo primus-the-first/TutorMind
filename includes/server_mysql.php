@@ -1276,13 +1276,18 @@ EOT;
     // Detect three-contact state from the full chat history (including current user message)
     $contactState = detectContactState($chat_history);
 
-    // Reusable widget library: pre-validated tm-* payloads the AI can reference by
-    // key instead of re-authoring topic-canonical content from scratch. Fails soft
-    // to an empty list (section simply omitted) if the table isn't there yet.
+    // Ready-made visuals: lessons from data/lessons/ followed by the pre-validated
+    // table entries. Each source fails soft; a failed table query must not lose
+    // the lessons.
     $widgetLibraryEntries = [];
     try {
+        $widgetLibraryEntries = tmLessonList(tmLessonsAllowUnchecked());
+    } catch (Throwable $e) {
+        error_log("lessons: entry list failed: " . $e->getMessage());
+    }
+    try {
         $libStmt = $pdo->query("SELECT topic_key, title FROM widget_library");
-        $widgetLibraryEntries = $libStmt->fetchAll(PDO::FETCH_ASSOC);
+        $widgetLibraryEntries = array_merge($widgetLibraryEntries, $libStmt->fetchAll(PDO::FETCH_ASSOC));
     } catch (Throwable $e) {
         error_log("widget_library: entry list fetch failed: " . $e->getMessage());
     }

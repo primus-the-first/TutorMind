@@ -69,6 +69,9 @@ jobs:
           done < <(find assets/js -name "*.js" -print0)
           exit $status
 
+      - name: Lesson files check (scripts/check-lessons.js)
+        run: node scripts/check-lessons.js
+
       - name: DOM-id cross-check (informational — see script header)
         run: node scripts/ci-check-dom-ids.js
 

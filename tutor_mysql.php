@@ -391,6 +391,7 @@ function tm_goal_icon($paths) {
     <link rel="stylesheet" href="assets/css/tm-tokens.css?v=<?= filemtime('assets/css/tm-tokens.css') ?>">
     <link rel="stylesheet" href="assets/css/ui-overhaul.css?v=<?= filemtime('assets/css/ui-overhaul.css') ?>">
     <link rel="stylesheet" href="assets/css/tm-widgets.css?v=<?= filemtime('assets/css/tm-widgets.css') ?>">
+    <link rel="stylesheet" href="assets/css/tm-player.css?v=<?= filemtime('assets/css/tm-player.css') ?>">
     <link rel="stylesheet" href="assets/css/mobile.css?v=<?= filemtime('assets/css/mobile.css') ?>">
     <link rel="stylesheet" href="assets/css/logo.css?v=<?= filemtime('assets/css/logo.css') ?>">
     <link rel="stylesheet" href="assets/css/settings.css?v=<?= filemtime('assets/css/settings.css') ?>" media="print" onload="this.media='all'">
@@ -939,6 +940,7 @@ function tm_goal_icon($paths) {
     <script src="assets/js/quick-start.js?v=<?= filemtime('assets/js/quick-start.js') ?>"></script>
     <script src="assets/js/tm-tips.js?v=<?= filemtime('assets/js/tm-tips.js') ?>"></script>
     <script src="assets/js/tm-tour.js?v=<?= filemtime('assets/js/tm-tour.js') ?>"></script>
+    <script src="assets/js/tm-player.js?v=<?= filemtime('assets/js/tm-player.js') ?>"></script>
     <script src="assets/js/tm-widgets.js?v=<?= filemtime('assets/js/tm-widgets.js') ?>"></script>
     <script src="assets/js/tutor_mysql.js?v=<?= filemtime('assets/js/tutor_mysql.js') ?>"></script>
     <script src="assets/js/review-handoff.js?v=<?= filemtime('assets/js/review-handoff.js') ?>"></script>

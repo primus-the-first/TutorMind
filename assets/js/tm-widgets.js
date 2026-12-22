@@ -27,6 +27,10 @@
  *   dismiss() -> Promise         — dock it now, without the reading pause.
  *
  * Standalone: with no init() it still renders; onReply/onReveal simply no-op.
+ *
+ * Widget types: chips, check, hints, steps, task, order, cloze, graph, code, path,
+ * resume, and player (a ready-made lesson drawn by window.TMPlayer in tm-player.js;
+ * a broken player spec is removed instead of falling back to raw JSON).
  */
 (function () {
     'use strict';
@@ -61,7 +65,7 @@
         try {
             data = JSON.parse(code.textContent.trim());
         } catch (e) {
-            if (type === 'resume') {
+            if (type === 'resume' || type === 'player') {
                 return { type: type, data: null, malformed: true };
             }
             console.warn('tm-widget: invalid JSON in', type, 'block — leaving as code', e);
@@ -514,6 +518,9 @@
     function focusFresh(container) {
         cancelPending();
         if (!container || focus || store(OPEN_KEY) === 'tap') return;
+        // A reply that carries a visual keeps its question in the row: the
+        // pop-up would cover the visual while the student is using it.
+        if (container.querySelector('[data-tm-visual]')) return;
         var w = Array.prototype.find.call(container.querySelectorAll('.tm-widget[data-tm-answerable]'),
             function (el) { return !el.classList.contains('tm-solved'); });
         if (!w) return;
@@ -866,6 +873,7 @@
     // repeated per step.
     function buildSteps(data) {
         var w = tmShell('Worked example, one step at a time', 'steps');
+        w.setAttribute('data-tm-visual', '');
         if (data.q) w.appendChild(tmQuestion(data.q));
         var list = document.createElement('div');
         list.className = 'tm-steps';
@@ -1365,6 +1373,7 @@
 
     function buildGraph(data) {
         var w = tmShell('Drag the sliders to explore', 'graph');
+        w.setAttribute('data-tm-visual', '');
         if (data.q) w.appendChild(tmQuestion(data.q));
 
         var fn = TEMPLATE_FNS[data.template];
@@ -1707,6 +1716,7 @@
             case 'code':  return buildCode(spec.data, exercise);
             case 'path':  return buildPath(spec.data, exercise);
             case 'resume': return buildResume(spec.data);
+            case 'player': return window.TMPlayer ? window.TMPlayer.build(spec.data) : null;
             default:      return null;
         }
     }
@@ -1727,13 +1737,13 @@
             var spec = parseTmSpec(pre);
             if (!spec) return;
             var target = pre.closest('.code-block') || pre;
-            if (spec.type === 'resume' && (spec.malformed || !spec.data)) {
+            if ((spec.type === 'resume' || spec.type === 'player') && (spec.malformed || !spec.data)) {
                 target.remove();
                 return;
             }
             var widget = buildTmWidget(spec, solved);
             if (!widget) {
-                if (spec.type === 'resume') target.remove();
+                if (spec.type === 'resume' || spec.type === 'player') target.remove();
                 return;
             }
             target.replaceWith(widget);
@@ -1750,7 +1760,7 @@
             var spec = parseTmSpec(pre);
             if (!spec) return;
             var target = pre.closest('.code-block') || pre;
-            if (spec.type === 'resume' && (spec.malformed || !spec.data)) {
+            if ((spec.type === 'resume' || spec.type === 'player') && (spec.malformed || !spec.data)) {
                 target.remove();
                 return;
             }

@@ -1,0 +1,354 @@
+/* =============================================================
+   TutorMind Lesson Player - tm-player.css
+   Port of the approved lesson-player mockup for tm-player.js.
+   Every colour comes from a tm-tokens.css token, so the card follows
+   light and dark (body.dark-mode) by itself. Selectors are scoped
+   under .tm-widget.tmp so ui-overhaul.css and tm-chat.css rules for
+   .message-content (p, h3, strong, button, svg) cannot leak in.
+   ============================================================= */
+
+/* ---------- Card: .tm-widget supplies border, radius, surface ---------- */
+.tm-widget.tmp {
+  /* Mockup's --v1 and --f3 aliases, pointed at design tokens */
+  --tmp-v1: var(--ds-accent-ink);
+  --tmp-f3: var(--ds-stage-raised);
+  padding: 16px 18px 12px;
+  font-family: var(--ds-font-body);
+  line-height: 1.55;
+  color: var(--ds-ink);
+}
+/* No hover shadow change for the player (the mockup's .fig stays flat) */
+.tm-widget.tmp:hover {
+  box-shadow: var(--shadow-md, var(--ds-lift-hi));
+}
+.tm-widget.tmp[hidden],
+.tm-widget.tmp [hidden] {
+  display: none !important;
+}
+.tm-widget.tmp[data-tmp-size="narrow"] {
+  padding: 14px 14px 10px;
+}
+
+/* ---------- Header: title + Map / Timeline ---------- */
+.tm-widget.tmp .tmp-plhead {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tm-widget.tmp .tmp-plhead .tmp-title {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ds-ink);
+  text-wrap: balance;
+}
+.tm-widget.tmp .tmp-seg {
+  display: flex;
+  gap: 2px;
+}
+.tm-widget.tmp .tmp-seg button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ds-r-md);
+  background: none;
+  color: var(--ds-ink-2);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.tm-widget.tmp .tmp-seg button:hover:not(:disabled):not([aria-pressed="true"]) {
+  color: var(--ds-ink);
+}
+.tm-widget.tmp .tmp-seg button[aria-pressed="true"] {
+  background: var(--ds-tint);
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+.tm-widget.tmp .tmp-seg button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Stage: the SVG runs edge to edge inside the card ---------- */
+.tm-widget.tmp .tmp-stagebox {
+  margin: 6px -18px 0;
+}
+.tm-widget.tmp[data-tmp-size="narrow"] .tmp-stagebox {
+  margin: 4px -14px 0;
+}
+.tm-widget.tmp .tmp-stagebox svg {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ---------- Caption + step question ---------- */
+.tm-widget.tmp .tmp-capt {
+  min-height: 4.7em;
+  margin: 8px 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ds-ink);
+}
+.tm-widget.tmp[data-tmp-size="narrow"] .tmp-capt {
+  min-height: 6.2em;
+}
+
+.tm-widget.tmp .tmp-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.tm-widget.tmp .tmp-opts .tmp-opt {
+  min-height: 46px;
+  min-width: 44px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ds-line);
+  border-radius: var(--ds-r-md);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.tm-widget.tmp .tmp-opts .tmp-opt:hover:not(:disabled) {
+  border-color: var(--primary-light);
+}
+.tm-widget.tmp .tmp-opts .tmp-opt.tmp-ok {
+  border-color: var(--tm-good);
+  background: var(--tm-good-bg);
+  color: var(--tm-good-ink);
+}
+.tm-widget.tmp .tmp-opts .tmp-opt.tmp-no {
+  border-color: var(--tm-bad);
+  background: var(--tm-bad-bg);
+  color: var(--tm-bad-ink);
+}
+.tm-widget.tmp .tmp-opts .tmp-opt:disabled {
+  cursor: default;
+}
+
+/* ---------- End question: the mockup's tinted block, inside the card ---------- */
+.tm-widget.tmp .tmp-ask {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: var(--ds-r-lg);
+  background: var(--ds-tint);
+}
+.tm-widget.tmp .tmp-ask .tmp-q {
+  display: block;
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ds-ink);
+  text-wrap: pretty;
+}
+.tm-widget.tmp .tmp-ask .tmp-say {
+  margin: 10px 0 2px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ds-ink);
+}
+
+/* ---------- Step controls ---------- */
+.tm-widget.tmp .tmp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.tm-widget.tmp .tmp-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--ds-r-md);
+  background: var(--primary);
+  color: var(--ds-ink-on-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 3px 0 var(--primary-dark);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+}
+.tm-widget.tmp .tmp-btn:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+.tm-widget.tmp .tmp-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.tm-widget.tmp .tmp-btn:disabled {
+  background: var(--ds-line);
+  color: var(--ds-ink-2);
+  box-shadow: none;
+  cursor: default;
+}
+.tm-widget.tmp .tmp-btn2 {
+  background: var(--ds-tint);
+  color: var(--ds-accent-ink);
+  box-shadow: none;
+}
+.tm-widget.tmp .tmp-btn2:hover:not(:disabled) {
+  background: var(--ds-tint);
+  color: var(--ds-ink);
+}
+.tm-widget.tmp .tmp-pos {
+  margin-left: 4px;
+  color: var(--ds-ink-2);
+  font-size: 0.9rem;
+}
+.tm-widget.tmp .tmp-note {
+  margin: 6px 0 0;
+  color: var(--ds-ink-2);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+/* ---------- Focus ring (amber, like the mockup) ---------- */
+.tm-widget.tmp button:focus-visible {
+  outline: 3px solid var(--cta);
+  outline-offset: 2px;
+}
+
+/* ---------- Shared SVG text ---------- */
+.tm-widget.tmp .tmp-stagebox text {
+  font-family: var(--ds-font-body);
+  font-size: 13px;
+  font-weight: 400;
+  fill: var(--ds-ink-2);
+}
+.tm-widget.tmp .tmp-stagebox .tmp-k {
+  font-weight: 600;
+  fill: var(--ds-ink);
+}
+.tm-widget.tmp .tmp-halo {
+  paint-order: stroke;
+  stroke: var(--ds-surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+/* ---------- Map: pieces grow with the camera, words keep their size ---------- */
+.tm-widget.tmp .tmp-pw {
+  stroke: var(--ds-ink-2);
+  stroke-opacity: 0.45;
+  stroke-width: 2;
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+}
+.tm-widget.tmp .tmp-pw.tmp-on {
+  stroke: var(--tmp-v1);
+  stroke-opacity: 1;
+  stroke-dasharray: none;
+}
+.tm-widget.tmp .tmp-pn path,
+.tm-widget.tmp .tmp-pn circle {
+  fill: none;
+  stroke: var(--tmp-v1);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tm-widget.tmp .tmp-pn .tmp-f1 { fill: var(--ds-surface); }
+.tm-widget.tmp .tmp-pn .tmp-f2 { fill: var(--ds-tint); }
+.tm-widget.tmp .tmp-pn .tmp-f3 { fill: var(--tmp-f3); }
+.tm-widget.tmp .tmp-pn .tmp-fill { fill: var(--tmp-v1); }
+.tm-widget.tmp .tmp-pn .tmp-led { fill: var(--tmp-v1); stroke: none; }
+.tm-widget.tmp .tmp-pn .tmp-thick { stroke-width: 3; }
+.tm-widget.tmp .tmp-pn g { transition: opacity 0.25s; }
+.tm-widget.tmp .tmp-pn.tmp-dim g { opacity: 0.38; }
+.tm-widget.tmp .tmp-pn.tmp-dim text { fill: var(--ds-ink-2); }
+
+.tm-widget.tmp .tmp-ring { fill: none; stroke: none; }
+.tm-widget.tmp .tmp-pn.tmp-tap { cursor: pointer; outline: none; }
+.tm-widget.tmp .tmp-pn.tmp-tap .tmp-ring {
+  fill: var(--ds-tint);
+  stroke: var(--tmp-v1);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.tm-widget.tmp .tmp-pn.tmp-tap:hover .tmp-ring { fill: var(--tmp-f3); }
+.tm-widget.tmp .tmp-pn.tmp-tap:focus-visible .tmp-ring {
+  stroke: var(--cta);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.tm-widget.tmp .tmp-pn.tmp-nope .tmp-ring {
+  fill: var(--tm-bad-bg);
+  stroke: var(--tm-bad);
+  stroke-dasharray: none;
+}
+
+/* Moving message label + amber dot */
+.tm-widget.tmp .tmp-chip rect { fill: var(--primary); }
+.tm-widget.tmp .tmp-chip text {
+  fill: var(--ds-ink-on-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tm-widget.tmp .tmp-dot {
+  fill: var(--cta);
+  stroke: var(--ds-surface);
+  stroke-width: 2;
+}
+
+/* ---------- Timeline: the same messages, top to bottom ---------- */
+.tm-widget.tmp .tmp-lane {
+  stroke: var(--ds-line);
+  stroke-width: 1.5;
+}
+.tm-widget.tmp .tmp-stagebox .tmp-tl-small {
+  font-size: 11.5px;
+}
+.tm-widget.tmp .tmp-msg path {
+  fill: none;
+  stroke: var(--ds-ink-2);
+  stroke-opacity: 0.45;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-widget.tmp .tmp-msg.tmp-now path { stroke: var(--tmp-v1); stroke-opacity: 1; }
+.tm-widget.tmp .tmp-msg.tmp-now text {
+  fill: var(--ds-ink);
+  font-weight: 600;
+}
+@keyframes tmp-fade {
+  from { opacity: 0; }
+}
+.tm-widget.tmp .tmp-msg.tmp-in {
+  animation: tmp-fade 0.5s 0.5s both;
+}
+@keyframes tmp-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.tm-widget.tmp .tmp-ask.tmp-in {
+  animation: tmp-rise 0.3s var(--ds-ease);
+}
+
+/* ---------- Reduced motion: no slide/fade, everything lands at once ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .tm-widget.tmp,
+  .tm-widget.tmp * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

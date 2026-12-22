@@ -1011,11 +1011,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         syncOpenQuestion();
     }
 
-    // Plain text of a reply for copy / read-aloud: drops the footer buttons and
-    // the "Your turn" label, and keeps "Key idea:" as a spoken/copied prefix.
+    // Plain text of a reply for copy / read-aloud: drops the footer buttons, the
+    // player lesson card, the "Your turn" label and a question card's own title
+    // and buttons (its question and choices stay), and keeps "Key idea:" as a
+    // spoken/copied prefix.
     function replyPlainText(messageBubble) {
         const clone = messageBubble.cloneNode(true);
-        clone.querySelectorAll('.message-footer, .tm-yourturn-label, .tm-keyidea > svg').forEach(function (el) { el.remove(); });
+        clone.querySelectorAll('.message-footer, .tm-yourturn-label, .tm-keyidea > svg, [data-tm-kind="player"], .tm-widget-kind, .tm-widget-lift, .tm-widget-review, .tm-check-btn').forEach(function (el) { el.remove(); });
         clone.querySelectorAll('.tm-keyidea-label').forEach(function (el) { el.textContent = 'Key idea: '; });
         return clone.textContent.trim();
     }
