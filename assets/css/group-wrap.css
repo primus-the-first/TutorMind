@@ -1,0 +1,354 @@
+/* =============================================================
+   Group study - the ending (group-wrap.css)
+   The full-screen wrap-up dialog opened by window.GsWrap from
+   assets/js/group-wrap.js. It is appended to <body>, so every
+   class is prefixed gw- and nothing here depends on the room's
+   layout. Avatar shapes (.gs-av--0 to .gs-av--6 on .gs-avatar)
+   live in group-study.css and are reused; this file only sizes
+   them. Tokens first: the purple and amber cards are the one raw
+   pair the mockup fixes, everything else follows the theme.
+   ============================================================= */
+
+.gw,
+.gw *,
+.gw *::before,
+.gw *::after { box-sizing: border-box; }
+.gw [hidden] { display: none !important; }
+
+.gw {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--ds-canvas);
+  color: var(--ds-ink);
+  font: 400 1rem/1.5 var(--ds-font-body);
+  overscroll-behavior: contain;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ---------- Card shell ---------- */
+.gw-card {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  max-height: 760px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 26px 24px;
+  border-radius: 26px;
+  overflow: hidden;
+  outline: 0;
+  cursor: pointer;
+  background: var(--ds-stage-raised);
+  color: var(--ds-ink);
+  animation: gw-up 0.25s var(--ds-ease);
+}
+body.dark-mode .gw-card { background: #2f2749; }
+.gw-card--1 { background: #7C3AED; color: #fff; }
+body.dark-mode .gw-card--1 { background: #7C3AED; color: #fff; }
+.gw-card--2 { background: #F59E0B; color: #1F2937; }
+body.dark-mode .gw-card--2 { background: #F59E0B; color: #1F2937; }
+.gw-card--3 {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  box-shadow: inset 0 0 0 1.5px var(--ds-line);
+}
+body.dark-mode .gw-card--3 { background: var(--ds-surface); }
+/* The card takes focus so it is read out; the ring belongs to the buttons */
+.gw .gw-card:focus,
+.gw .gw-card:focus-visible { outline: 0; }
+.gw-card.is-still { animation: none; }
+@keyframes gw-up { from { opacity: 0; transform: translateY(8px); } }
+
+/* Progress bars: one per card, filled up to where you are */
+.gw-ps { display: flex; gap: 5px; flex: none; }
+.gw-ps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.22;
+}
+.gw-ps i.is-on { opacity: 1; }
+
+/* Close: the same 44px ghost icon as the room's header buttons */
+.gw-btn-reset,
+.gw-x {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.gw-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-end;
+  margin: 6px -12px 0 0;
+  border-radius: var(--ds-r-md);
+}
+.gw-x:hover { background: none; color: inherit; opacity: 0.75; }
+.gw-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Card body ---------- */
+.gw-b {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Room for tight display letters that hang past the edge of a scroller */
+  margin: 0 -8px;
+  padding: 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.gw-b::-webkit-scrollbar { display: none; }
+.gw-b > * { flex: none; }
+/* Centre when there is room, but start at the top when a tall card has to
+   scroll, so nothing above the fold can become unreachable. */
+.gw-b > :first-child { margin-top: auto; }
+.gw-b > :last-child { margin-bottom: auto; }
+.gw-b p { margin: 0; font-size: 1.15rem; line-height: 1.45; overflow-wrap: anywhere; }
+.gw-b h2 {
+  margin: 0;
+  font: 700 2.7rem/1.04 var(--ds-font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.gw-b blockquote {
+  margin: 0;
+  font: 700 4.1rem/0.98 var(--ds-font-display);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+/* Long topics and quotes step the type down instead of breaking the card */
+.gw-b h2.gw-h2--sm { font-size: 2.2rem; line-height: 1.06; }
+.gw-b h2.gw-h2--md { font-size: 1.75rem; line-height: 1.1; }
+.gw-b h2.gw-h2--lg { font-size: 1.45rem; line-height: 1.15; }
+.gw-b h2.gw-h2--xl { font-size: 1.25rem; line-height: 1.2; }
+.gw-b.gw-q--md blockquote { font-size: 3rem; line-height: 1.02; }
+.gw-b.gw-q--sm blockquote { font-size: 2.35rem; line-height: 1.05; }
+.gw-b.gw-q--xs blockquote { font-size: 1.9rem; line-height: 1.1; letter-spacing: -0.025em; }
+
+/* ---------- Overview: the bridge with everyone on it ---------- */
+.gw-arcs {
+  position: relative;
+  flex: none;
+  margin-bottom: 46px;
+}
+.gw-arcs svg { display: block; width: 100%; height: auto; }
+.gw-arcs .gw-face {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-style: normal;
+  line-height: 1;
+}
+/* --s is the avatar size the room's own shapes read (group-study.css) */
+.gw .gs-avatar.gw-av {
+  --s: 44px;
+  width: var(--s);
+  height: var(--s);
+  font-size: calc(var(--s) * 0.42);
+  line-height: 1;
+}
+.gw .gs-avatar.gw-more {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ds-surface);
+  color: var(--ds-accent-ink);
+  box-shadow: inset 0 0 0 1.5px var(--ds-line);
+  font: 700 calc(var(--s) * 0.34)/1 var(--ds-font-display);
+}
+
+/* ---------- The line ---------- */
+.gw-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.gw .gw-by .gs-avatar.gw-av { --s: 42px; }
+.gw-by .gw-st { margin-left: 4px; }
+
+/* The Clicked sticker: die-cut white edge in both themes, like the room's */
+.gw-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 11px 4px 8px;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: #F59E0B;
+  color: #1F2937;
+  font: 700 0.88rem/1 var(--ds-font-display);
+  box-shadow: 0 1px 4px rgba(31, 41, 55, 0.32);
+  rotate: -4deg;
+}
+.gw-st svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.gw-st b { font-weight: 700; opacity: 0.8; }
+
+/* ---------- The split ---------- */
+.gw-sp {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0;
+  align-items: stretch;
+}
+.gw-sp > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--ds-r-lg);
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 2.5px #1F2937;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.gw-sp > div.is-right {
+  background: #1F2937;
+  color: #fff;
+  box-shadow: none;
+}
+/* With three options the smallest share still needs a readable column. */
+.gw-sp > div:nth-child(3) { min-width: 92px; }
+.gw-sp b {
+  display: block;
+  font: 700 3.4rem/1 var(--ds-font-display);
+}
+.gw-sp span { display: block; font-size: 0.95rem; }
+
+/* ---------- Just for you ---------- */
+.gw-tq {
+  padding: 16px 18px;
+  border-radius: var(--ds-r-lg);
+  background: var(--ds-tint);
+  color: var(--ds-ink);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.gw-missed {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gw-missed li {
+  padding: 14px 16px;
+  border-radius: var(--ds-r-lg);
+  background: var(--ds-tint);
+  color: var(--ds-ink);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.gw-missed li + li { margin-top: 0; }
+
+/* ---------- Footer buttons (own copy of the tm-ds button look) ---------- */
+.gw-err {
+  flex: none;
+  margin: 0 0 10px;
+  min-height: 1.2em;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: inherit;
+}
+.gw-err:empty { display: none; }
+
+.gw-wf { display: flex; flex: none; gap: 10px; margin-top: 14px; }
+.gw-btn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 2px solid transparent;
+  border-radius: var(--ds-r-md);
+  font: 600 0.95rem/1.1 var(--ds-font-body);
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s var(--ds-ease), background-color 0.15s, color 0.15s, opacity 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.gw-btn:active { transform: translateY(1px); }
+.gw-btn:disabled { opacity: 0.55; cursor: default; }
+.gw-btn--ghost { background: none; border-color: currentColor; }
+.gw-btn--next { background: var(--ds-ink); color: var(--ds-surface); }
+.gw-card--1 .gw-btn--next { background: #fff; color: #5B21B6; }
+.gw-card--2 .gw-btn--next { background: #1F2937; color: #fff; }
+.gw-btn--done { background: var(--ds-tint); color: var(--ds-ink); }
+.gw-btn--done:hover { color: var(--ds-accent-ink); }
+.gw-btn--go { background: var(--primary); color: #fff; }
+.gw-btn--go:hover { background: var(--primary-dark); }
+
+.gw button:focus-visible { outline: 3px solid var(--primary-light); outline-offset: 2px; }
+.gw-card--1 button:focus-visible,
+.gw-card--2 button:focus-visible { outline-color: currentColor; }
+
+/* ---------- Phones: the card is the screen, as in the mockup ---------- */
+@media (max-width: 680px) {
+  .gw { padding: 0; }
+  .gw-card {
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    padding: 16px 26px 24px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .gw-b h2 { font-size: 2.4rem; }
+  .gw-b blockquote { font-size: 3.7rem; }
+  .gw-b h2.gw-h2--sm { font-size: 2rem; }
+  .gw-b h2.gw-h2--md { font-size: 1.6rem; }
+  .gw-b h2.gw-h2--lg { font-size: 1.35rem; }
+  .gw-b h2.gw-h2--xl { font-size: 1.15rem; }
+  .gw-b.gw-q--md blockquote { font-size: 2.7rem; }
+  .gw-b.gw-q--sm blockquote { font-size: 2.1rem; }
+  .gw-b.gw-q--xs blockquote { font-size: 1.7rem; }
+  .gw-sp > div { padding: 10px 11px; }
+  .gw-sp b { font-size: 2.7rem; }
+  .gw-sp span { font-size: 0.85rem; }
+  .gw-wf .gw-btn { padding: 9px 10px; font-size: 0.92rem; }
+}
+
+@media (max-width: 359px) {
+  .gw-card { padding-left: 18px; padding-right: 18px; }
+  .gw .gw-arcs .gs-avatar.gw-av { --s: 36px; }
+  .gw-b h2 { font-size: 2rem; }
+  .gw-b h2.gw-h2--sm { font-size: 1.75rem; }
+  .gw-b blockquote { font-size: 2.9rem; }
+  .gw-b.gw-q--md blockquote { font-size: 2.2rem; }
+  .gw-b.gw-q--sm blockquote { font-size: 1.8rem; }
+  .gw-b.gw-q--xs blockquote { font-size: 1.5rem; }
+  .gw-wf { gap: 6px; }
+  .gw-wf .gw-btn { padding: 9px 6px; font-size: 0.85rem; white-space: normal; text-align: center; }
+  .gw-sp { flex-wrap: wrap; }
+  .gw-sp > div { flex-basis: 100% !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gw-card { animation: none; }
+  .gw-btn, .gw-x { transition: none; }
+}

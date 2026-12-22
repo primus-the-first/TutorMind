@@ -27,6 +27,9 @@ $v = fn($f) => filemtime($f);
     <link rel="stylesheet" href="assets/css/tm-tokens.css?v=<?= $v('assets/css/tm-tokens.css') ?>">
     <link rel="stylesheet" href="assets/css/tm-ds.css?v=<?= $v('assets/css/tm-ds.css') ?>">
     <link rel="stylesheet" href="assets/css/group-study.css?v=<?= $v('assets/css/group-study.css') ?>">
+<?php if (is_file(__DIR__ . '/assets/css/group-wrap.css')): ?>
+    <link rel="stylesheet" href="assets/css/group-wrap.css?v=<?= $v('assets/css/group-wrap.css') ?>">
+<?php endif; ?>
 </head>
 <body class="ds-page gs-page">
     <script>
@@ -100,102 +103,91 @@ $v = fn($f) => filemtime($f);
 
     <!-- ================= Room ================= -->
     <div id="gsRoom" class="gs-room" hidden>
-        <div class="gs-room__bar">
-            <div class="gs-room__heading">
-                <h1 id="gsTopic" class="gs-room__topic"></h1>
-                <p id="gsTeaching" class="gs-room__teaching"></p>
+        <header class="gs-top" id="gsTop">
+            <div class="gs-bar">
+                <button type="button" class="gs-ic" id="gsLeaveBtn" aria-label="Leave the room" title="Leave the room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <div class="gs-bar__t">
+                    <h1 id="gsTopic" class="gs-bar__title"></h1>
+                    <p id="gsSubWide" class="gs-bar__sub gs-only-w"></p>
+                    <p id="gsSubNarrow" class="gs-bar__sub gs-only-n"></p>
+                </div>
+                <span class="gs-timer" id="gsFocus" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    <span class="gs-timer__time" id="gsFocusTime" role="timer" aria-label="Focus session time left"></span>
+                    <button type="button" class="gs-timer__stop" id="gsFocusStop" aria-label="Stop the focus session" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </span>
+                <button type="button" class="gs-btn gs-btn--sec gs-start" id="gsRoundBtn" aria-label="Start a huddle round: everyone answers, then it reveals" hidden>
+                    <svg viewBox="0 0 40 34" class="gs-mark" aria-hidden="true"><path d="M6 30C6 19 13 11 20 11s14 8 14 19" stroke-width="5"/><circle cx="20" cy="4.5" r="4" fill="currentColor" stroke="none"/></svg>
+                    <span class="gs-only-w">Huddle round</span><span class="gs-only-n">Huddle</span>
+                </button>
+                <button type="button" class="gs-ic" id="gsMoreBtn" aria-label="Room options" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button>
             </div>
             <!-- The room's bridge: a stone for every huddle round the room settles together -->
-            <div class="gs-bridge" id="gsBridge" role="img" aria-label="Room bridge" hidden>
-                <svg viewBox="0 0 42 26" aria-hidden="true">
-                    <path class="gs-bridge__track" pathLength="100" d="M4 23 C 4 12, 12 5, 21 5 C 30 5, 38 12, 38 23"/>
-                    <path class="gs-bridge__fill" id="gsBridgeFill" pathLength="100" d="M4 23 C 4 12, 12 5, 21 5 C 30 5, 38 12, 38 23"/>
-                </svg>
-                <span class="gs-bridge__text"><strong>Room bridge</strong><span id="gsBridgeLabel"></span></span>
-            </div>
-            <div class="gs-room__actions">
-                <span class="gs-focus" id="gsFocus" hidden>
-                    <svg class="ds-i" aria-hidden="true"><use href="#i-clock"/></svg>
-                    <span class="gs-focus__time" id="gsFocusTime" role="timer" aria-label="Focus session time left"></span>
-                    <button type="button" class="gs-focus__stop" id="gsFocusStop" aria-label="Stop the focus session" hidden><svg class="ds-i" aria-hidden="true"><use href="#i-close"/></svg></button>
-                </span>
-                <div class="gs-menu-wrap">
-                    <button type="button" class="ds-btn ds-btn--tertiary ds-btn--sm" id="gsFocusBtn" aria-haspopup="true" aria-expanded="false" aria-label="Focus session: study together, then a recall round" hidden><svg class="ds-i" aria-hidden="true"><use href="#i-clock"/></svg><span>Focus</span></button>
-                    <div class="gs-menu" id="gsFocusMenu" role="menu" hidden>
-                        <p class="gs-menu__note">Everyone studies together. When it ends, the room gets a recall round.</p>
-                        <button type="button" class="gs-menu__item" role="menuitem" data-minutes="10">10 minutes<span>a quick one</span></button>
-                        <button type="button" class="gs-menu__item" role="menuitem" data-minutes="15">15 minutes</button>
-                        <button type="button" class="gs-menu__item" role="menuitem" data-minutes="25">25 minutes<span>a full focus block</span></button>
-                    </div>
-                </div>
-                <button type="button" class="ds-btn ds-btn--secondary ds-btn--sm gs-round-btn" id="gsRoundBtn" aria-label="Start a huddle round: everyone answers, then it reveals" hidden>
-                    <svg viewBox="0 0 40 30" width="18" height="14" aria-hidden="true"><path d="M5 27 C 5 16, 12 8, 20 8 C 28 8, 35 16, 35 27" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="20" cy="3.5" r="3.5" fill="currentColor"/></svg>
-                    <span>Huddle round</span>
-                </button>
-                <button type="button" class="ds-icon-btn gs-people-toggle" id="gsPeopleToggle" aria-controls="gsPeople" aria-expanded="false" aria-label="People in the room">
-                    <svg class="ds-i"><use href="#i-users"/></svg><span id="gsPeopleCount"></span>
-                </button>
-                <div class="gs-menu-wrap">
-                    <button type="button" class="ds-btn ds-btn--tertiary ds-btn--sm" id="gsPassBtn" aria-haspopup="true" aria-expanded="false" hidden>Pass the turn</button>
-                    <div class="gs-menu" id="gsPassMenu" role="menu" hidden></div>
-                </div>
-                <button type="button" class="ds-btn ds-btn--tertiary ds-btn--sm" id="gsEndBtn" hidden>End session</button>
-                <button type="button" class="ds-icon-btn" id="gsLeaveBtn" aria-label="Leave the room" title="Leave the room"><svg class="ds-i"><use href="#i-leave"/></svg></button>
-            </div>
-        </div>
+            <div class="gs-bridge" id="gsBridge"></div>
+            <div class="gs-choose" id="gsChoose" hidden><span>Who’s teaching next? Tap a face.</span><button type="button" class="gs-btn gs-btn--tert gs-btn--sm" id="gsChooseNo">Cancel</button></div>
+        </header>
+
         <div class="gs-confirm" id="gsEndConfirm" role="alertdialog" aria-labelledby="gsEndConfirmText" hidden>
             <span id="gsEndConfirmText">End the session for everyone?</span>
-            <button type="button" class="ds-btn ds-btn--primary ds-btn--sm" id="gsEndYes">End it</button>
-            <button type="button" class="ds-btn ds-btn--tertiary ds-btn--sm" id="gsEndNo">Keep going</button>
+            <button type="button" class="gs-btn gs-btn--pri gs-btn--sm" id="gsEndYes">End it</button>
+            <button type="button" class="gs-btn gs-btn--tert gs-btn--sm" id="gsEndNo">Keep going</button>
         </div>
 
-        <div class="gs-room__body">
-            <div class="gs-room__main">
-                <!-- Waiting for a second person -->
-                <section id="gsInvite" class="gs-invite" hidden>
-                    <h2 class="gs-invite__title">Get your group in</h2>
-                    <p class="gs-invite__text">Share this code. The room opens as soon as one more person joins.</p>
-                    <div class="gs-invite__code" id="gsInviteCode" aria-label="Join code"></div>
-                    <div class="gs-invite__actions">
-                        <button type="button" class="ds-btn ds-btn--primary ds-btn--sm" id="gsCopyCode"><svg class="ds-i"><use href="#i-copy"/></svg><span>Copy code</span></button>
-                        <button type="button" class="ds-btn ds-btn--tertiary ds-btn--sm" id="gsCopyLink"><svg class="ds-i"><use href="#i-link"/></svg><span>Copy invite link</span></button>
-                    </div>
-                </section>
-
-                <div class="gs-transcript" id="gsTranscript" role="log" aria-live="polite" aria-label="Room messages"></div>
-
-                <div class="gs-foot">
-                    <p class="gs-status" id="gsStatus" aria-live="polite"></p>
-                    <div class="gs-asked" id="gsAsked" hidden>
-                        <strong>Q asked you.</strong> Say what you think, in your own words. Getting it wrong is fine, the room will help.
-                    </div>
-                    <form class="gs-composer" id="gsComposer" novalidate>
-                        <label for="gsInput" class="ds-visually-hidden">Message</label>
-                        <textarea id="gsInput" class="gs-composer__input" rows="1" maxlength="2000" placeholder="Message the room…"></textarea>
-                        <button type="button" class="gs-composer__tool" id="gsMicBtn" aria-label="Voice typing" aria-pressed="false"><svg class="ds-i"><use href="#i-mic"/></svg></button>
-                        <button type="submit" class="gs-composer__send" id="gsSendBtn" aria-label="Send"><svg class="ds-i"><use href="#i-send"/></svg></button>
-                    </form>
-                    <p class="gs-hint" id="gsHint">Q replies to whoever is teaching and to anyone it asks. Mention <strong>@Q</strong> to ask it directly.</p>
-                    <div class="gs-ended" id="gsEnded" hidden>
-                        <p>This session has ended. Nice work, everyone.</p>
-                        <button type="button" class="ds-btn ds-btn--primary ds-btn--sm" id="gsBackToLobby">Back to group study</button>
+        <div class="gs-main" id="gsMain">
+            <!-- The talk -->
+            <div class="gs-chat" id="gsChat">
+                <div class="gs-transcript" id="gsTranscript" tabindex="-1" role="log" aria-live="polite" aria-label="Room messages"><div class="gs-col gs-log" id="gsLog"></div></div>
+                <div class="gs-foot" id="gsFoot">
+                    <div class="gs-col">
+                        <div class="gs-live" id="gsLive" hidden><span id="gsLiveText"></span><button type="button" class="gs-btn gs-btn--pri gs-btn--sm" id="gsLiveBtn">Answer</button></div>
+                        <p class="gs-status" id="gsStatus" aria-live="polite"></p>
+                        <div class="gs-cmp" id="gsCmp">
+                            <p class="gs-cmp__a" id="gsAsked" hidden><b>Q asked you.</b> Say what you think. A wrong guess is fine, the room will help.</p>
+                            <form class="gs-cmp__form" id="gsComposer" novalidate>
+                                <label for="gsInput" class="ds-visually-hidden">Message</label>
+                                <textarea id="gsInput" class="gs-cmp__input" rows="1" maxlength="2000" placeholder="Message the room"></textarea>
+                                <button type="button" class="gs-cmp__ic" id="gsMicBtn" aria-label="Voice typing" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                                <button type="submit" class="gs-cmp__ic gs-cmp__send" id="gsSendBtn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
+                            </form>
+                        </div>
+                        <p class="gs-hint" id="gsHint" aria-live="polite"></p>
+                        <div class="gs-ended" id="gsEnded" hidden>
+                            <p>This session has ended. Nice work, everyone.</p>
+                            <div class="gs-ended__actions">
+                                <button type="button" class="gs-btn gs-btn--pri gs-btn--sm" id="gsSeeEnding" hidden>See the ending</button>
+                                <button type="button" class="gs-btn gs-btn--sec gs-btn--sm" id="gsBackToLobby">Back to group study</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <aside class="gs-people" id="gsPeople" aria-label="People">
-                <h2 class="gs-section-title">In the room</h2>
-                <ul class="gs-people__list" id="gsPeopleList"></ul>
-                <div class="gs-people__code">
-                    <span>Code</span>
-                    <button type="button" class="gs-people__code-btn" id="gsSideCode" title="Copy code"></button>
+            <!-- Waiting for a friend -->
+            <section class="gs-wait" id="gsWait" hidden aria-labelledby="gsWaitTitle">
+                <h2 id="gsWaitTitle">Save your friends a seat</h2>
+                <p>Send them this code. The room opens as soon as one of them joins.</p>
+                <div class="gs-wait__code" id="gsInviteCode" aria-label="Join code"></div>
+                <div class="gs-wait__row">
+                    <button type="button" class="gs-btn gs-btn--pri" id="gsCopyCode"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span>Copy the code</span></button>
+                    <button type="button" class="gs-btn gs-btn--tert" id="gsCopyLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Copy an invite link</span></button>
                 </div>
-            </aside>
+            </section>
+
+            <!-- A round takes the middle -->
+            <section class="gs-roundview" id="gsRoundView" tabindex="-1" hidden></section>
         </div>
+
+        <p class="ds-visually-hidden" id="gsSay" aria-live="polite"></p>
+        <div class="gs-menu" id="gsMenu" role="dialog" aria-label="Room options" hidden></div>
+        <div class="gs-pop" id="gsPop" role="dialog" aria-label="Seat details" hidden></div>
+        <div class="gs-peoplepop" id="gsPeoplePop" tabindex="-1" role="dialog" aria-label="People in the room" hidden></div>
     </div>
 
     <script src="assets/js/tm-csrf.js?v=<?= $v('assets/js/tm-csrf.js') ?>"></script>
     <script src="assets/js/tm-ds.js?v=<?= $v('assets/js/tm-ds.js') ?>"></script>
+<?php if (is_file(__DIR__ . '/assets/js/group-wrap.js')): ?>
+    <script src="assets/js/group-wrap.js?v=<?= $v('assets/js/group-wrap.js') ?>"></script>
+<?php endif; ?>
     <script src="assets/js/group-study.js?v=<?= $v('assets/js/group-study.js') ?>"></script>
 </body>
 </html>

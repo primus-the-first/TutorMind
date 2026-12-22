@@ -22,6 +22,7 @@
  *   pass_turn  { session_id, next_user_id }   current teacher (or host) hands off
  *   end        { session_id }                 host ends the session for everyone
  *   leave      { session_id }                 leave the room (rejoinable)
+ *   note       { session_id, note }           set your note key, or null to clear it
  *
  * Huddle rounds (migration 020): a question the whole room answers at once.
  * Answers stay hidden until everyone here has locked in (or the host reveals,
@@ -30,7 +31,7 @@
  *   round_start   { session_id, source }        host starts one; source 'timer' = the
  *                                               focus timer ran out (any client may ask;
  *                                               one atomically claims it)
- *   round_answer  { session_id, round_id, choice }   lock in (final)
+ *   round_answer  { session_id, round_id, choice, sure }   lock in (final); sure 0-2 optional
  *   round_reveal  { session_id, round_id }      host reveals with whoever's in
  *   react         { session_id, message_id, kind }    toggle a reaction
  *   focus_start   { session_id, minutes }       host starts the shared focus timer
@@ -40,6 +41,13 @@
  * for the recap and writes it (an atomic claim, like the focus timer); everyone
  * else gets `pending` until it lands. Each person's own line is only sent to them.
  *   recap         { session_id }                the room's recap + rounds you missed
+ *
+ * Notes, how sure, the ending (migration 026): a participant can wear one short
+ * note key for 20 minutes (the client owns the labels); "lost" from someone not
+ * teaching makes Q ask the teacher once in 5 minutes to say it another way, with
+ * no AI call. A round answer may carry how sure the person was (0-2), sent back
+ * only to that person. The recap response also carries `wrap`, the plain-SQL
+ * numbers and moments for the ending screen (no AI).
  *
  * No WebSockets (see migration 015): clients poll. Presence, typing and
  * "Q is thinking" are all timestamps the poll reads (migrations 016/017).
@@ -68,6 +76,8 @@ const GS_ROUND_TIMEOUT_SECONDS = 120;      // reveal with whoever's in, so one i
 const GS_BRIDGE_STONES = 5;                // revealed rounds per finished bridge
 const GS_FOCUS_MINUTES = [10, 15, 25];
 const GS_REACTIONS = ['clicked', 'wait', 'same', 'cheer'];
+const GS_NOTES = ['locked', 'gotit', 'lost', 'cooked', 'brb'];
+const GS_NOTE_MINUTES = 20;      // a note fades after this; cleared on its own at leave
 const GS_GEMINI_FALLBACK_TIMEOUT = 25; // Gemini is a fallback here: one try, no 503 backoff
 const GS_RECAP_MIN_SAID = 3;     // fewer student messages and no rounds = nothing to sum up
 const GS_RECAP_MAX_AGE_DAYS = 7; // rooms that ended before recaps existed aren't written retroactively
@@ -133,6 +143,7 @@ try {
         case 'focus_start':  gsFocusStart($pdo, $user_id, $body); break;
         case 'focus_stop':   gsFocusStop($pdo, $user_id, $body); break;
         case 'recap':        gsRecap($pdo, $user_id, $body, $AI_KEYS); break;
+        case 'note':         gsNote($pdo, $user_id, $body); break;
         default:          gsFail(400, 'Unknown action');
     }
 } catch (Throwable $e) {
@@ -192,8 +203,29 @@ function gsSession(PDO $pdo, int $sessionId): ?array {
     return $s ?: null;
 }
 
+/** Whether migration 026 has been run on this server. Cached per request so the
+ *  deploy can go out before the migration does without breaking anything else:
+ *  every new-column SQL path is left out while this is false. */
+function gsHasNotes(PDO $pdo): bool {
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = (bool) $pdo->query("SHOW COLUMNS FROM group_session_participants LIKE 'note'")->fetch();
+        } catch (Throwable $e) {
+            $has = false;
+        }
+    }
+    return $has;
+}
+
 /** Participants keyed by user_id, with presence and how much each has said. */
 function gsParticipants(PDO $pdo, int $sessionId): array {
+    $notesOn = gsHasNotes($pdo);
+    // note is only live for GS_NOTE_MINUTES and only while they're still in the
+    // room; worked out in SQL because PHP and MySQL don't share a timezone here
+    $noteCol = $notesOn
+        ? ", IF(p.note_at IS NOT NULL AND p.note_at > NOW() - INTERVAL " . GS_NOTE_MINUTES . " MINUTE AND p.left_at IS NULL, p.note, NULL) AS note"
+        : ", NULL AS note";
     $stmt = $pdo->prepare("
         SELECT p.user_id, p.display_name, p.has_taught, p.left_at IS NOT NULL AS has_left,
                (p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL " . GS_ONLINE_SECONDS . " SECOND) AS online,
@@ -201,11 +233,13 @@ function gsParticipants(PDO $pdo, int $sessionId): array {
                  WHERE m.session_id = p.session_id AND m.sender_type = 'student' AND m.student_user_id = p.user_id) AS said,
                (SELECT MAX(m.id) FROM group_session_messages m
                  WHERE m.session_id = p.session_id AND m.sender_type = 'student' AND m.student_user_id = p.user_id) AS last_said_id
+               {$noteCol}
         FROM group_session_participants p WHERE p.session_id = ? ORDER BY p.id
     ");
     $stmt->execute([$sessionId]);
     $out = [];
     foreach ($stmt->fetchAll() as $r) {
+        $note = $notesOn && $r['note'] !== null && in_array($r['note'], GS_NOTES, true) ? $r['note'] : null;
         $out[(int) $r['user_id']] = [
             'user_id'      => (int) $r['user_id'],
             'display_name' => $r['display_name'],
@@ -214,6 +248,7 @@ function gsParticipants(PDO $pdo, int $sessionId): array {
             'online'       => (bool) $r['online'],
             'said'         => (int) $r['said'],
             'last_said_id' => (int) $r['last_said_id'],
+            'note'         => $note,
         ];
     }
     return $out;
@@ -803,8 +838,13 @@ function gsLeave(PDO $pdo, int $userId, array $data): void {
     [$session, $participants] = $m;
     if ($session['status'] === 'completed' || $participants[$userId]['left']) { echo json_encode(['success' => true]); return; }
 
-    $pdo->prepare("UPDATE group_session_participants SET left_at = NOW(), typing_at = NULL WHERE session_id = ? AND user_id = ?")
-        ->execute([$sessionId, $userId]);
+    if (gsHasNotes($pdo)) {
+        $pdo->prepare("UPDATE group_session_participants SET left_at = NOW(), typing_at = NULL, note = NULL, note_at = NULL WHERE session_id = ? AND user_id = ?")
+            ->execute([$sessionId, $userId]);
+    } else {
+        $pdo->prepare("UPDATE group_session_participants SET left_at = NOW(), typing_at = NULL WHERE session_id = ? AND user_id = ?")
+            ->execute([$sessionId, $userId]);
+    }
     $name = gsFirstName($participants[$userId]['display_name']);
     gsSystem($pdo, $sessionId, "{$name} left.");
 
@@ -820,6 +860,62 @@ function gsLeave(PDO $pdo, int $userId, array $data): void {
     }
     // They might have been the last one a round was waiting on
     if ($remaining && $session['status'] === 'active') gsRevealIfEveryoneIn($pdo, $session, null);
+    echo json_encode(['success' => true]);
+}
+
+// --------------------------------------------------------------------------
+// Notes
+// --------------------------------------------------------------------------
+
+/** One fixed line from Q when someone who isn't teaching says they're lost, so
+ *  the teacher tries again another way. Claimed last and only once in 5 minutes;
+ *  no gsTouch, so a note can't keep an idle room alive. addressed_user_id stays
+ *  NULL: this is a request to the teacher, not a question they have to answer. */
+function gsLostNudge(PDO $pdo, array $session, array $participants, ?int $teacherId): void {
+    if ($teacherId === null || !isset($participants[$teacherId]) || !$participants[$teacherId]['online']) return;
+    $sessionId = (int) $session['id'];
+    if (gsOpenRound($pdo, $sessionId)) return;
+
+    // The teacher has to have said something in the turn that's open now
+    $stmt = $pdo->prepare("SELECT id FROM group_session_turns WHERE session_id = ? AND status != 'completed' ORDER BY id DESC LIMIT 1");
+    $stmt->execute([$sessionId]);
+    $turnId = $stmt->fetchColumn();
+    if (!$turnId) return;
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM group_session_messages
+        WHERE session_id = ? AND sender_type = 'student' AND student_user_id = ? AND turn_id = ?");
+    $stmt->execute([$sessionId, $teacherId, $turnId]);
+    if ((int) $stmt->fetchColumn() === 0) return;
+
+    // updated_at = updated_at: this nudge must not bump the room's idle clock
+    $claim = $pdo->prepare("UPDATE group_sessions SET lost_nudged_at = NOW(), updated_at = updated_at
+        WHERE id = ? AND (lost_nudged_at IS NULL OR lost_nudged_at < NOW() - INTERVAL 5 MINUTE)");
+    $claim->execute([$sessionId]);
+    if ($claim->rowCount() === 0) return;
+
+    $teacher = gsFirstName($participants[$teacherId]['display_name']);
+    $pdo->prepare("INSERT INTO group_session_messages (session_id, turn_id, sender_type, content) VALUES (?, ?, 'ai', ?)")
+        ->execute([$sessionId, (int) $turnId, "{$teacher}, could you say that last part a different way? Not everyone's there yet."]);
+}
+
+function gsNote(PDO $pdo, int $userId, array $data): void {
+    if (!gsHasNotes($pdo)) { gsFail(409, "Notes aren't switched on yet."); return; }
+    $note = $data['note'] ?? null;
+    if ($note !== null && (!is_string($note) || !in_array($note, GS_NOTES, true))) { gsFail(400, 'Unknown note.'); return; }
+    $sessionId = (int) ($data['session_id'] ?? 0);
+    if (!($m = gsRequireMember($pdo, $userId, $sessionId, true))) return;
+    [$session, $participants] = $m;
+    if ($participants[$userId]['left']) { gsFail(409, 'Rejoin the room to set a note.'); return; }
+
+    if ($note === null) {
+        $pdo->prepare("UPDATE group_session_participants SET note = NULL, note_at = NULL
+            WHERE session_id = ? AND user_id = ? AND left_at IS NULL")->execute([$sessionId, $userId]);
+    } else {
+        $pdo->prepare("UPDATE group_session_participants SET note = ?, note_at = NOW()
+            WHERE session_id = ? AND user_id = ? AND left_at IS NULL")->execute([$note, $sessionId, $userId]);
+        $teacherId = $session['current_teacher_user_id'] !== null ? (int) $session['current_teacher_user_id'] : null;
+        if ($note === 'lost' && $userId !== $teacherId) gsLostNudge($pdo, $session, $participants, $teacherId);
+    }
+    // Deliberately no gsTouch: a note is not activity
     echo json_encode(['success' => true]);
 }
 
@@ -1012,9 +1108,21 @@ function gsRoundAnswer(PDO $pdo, int $userId, array $data): void {
     if ($round['status'] !== 'open') { gsFail(409, 'Too late, that round has been revealed.'); return; }
     if ($choice < 0 || $choice >= count(json_decode($round['options'], true) ?: [])) { gsFail(400, 'Pick one of the answers.'); return; }
 
+    // How sure they are is optional and never a reason to refuse the answer
+    $sure = null;
+    if (isset($data['sure']) && is_numeric($data['sure'])) {
+        $n = $data['sure'] + 0;
+        if ($n === 0 || $n === 1 || $n === 2) $sure = $n;
+    }
+
     // Locked means locked: a second answer from the same person is ignored
-    $pdo->prepare("INSERT IGNORE INTO group_round_answers (round_id, user_id, choice) VALUES (?, ?, ?)")
-        ->execute([$roundId, $userId, $choice]);
+    if (gsHasNotes($pdo)) {
+        $pdo->prepare("INSERT IGNORE INTO group_round_answers (round_id, user_id, choice, sure) VALUES (?, ?, ?, ?)")
+            ->execute([$roundId, $userId, $choice, $sure]);
+    } else {
+        $pdo->prepare("INSERT IGNORE INTO group_round_answers (round_id, user_id, choice) VALUES (?, ?, ?)")
+            ->execute([$roundId, $userId, $choice]);
+    }
     $pdo->prepare("UPDATE group_session_participants SET last_seen_at = NOW() WHERE session_id = ? AND user_id = ?")
         ->execute([$sessionId, $userId]);
     gsTouch($pdo, $sessionId);
@@ -1130,16 +1238,26 @@ function gsRoundsFor(PDO $pdo, int $sessionId, int $userId): array {
     $rounds = $stmt->fetchAll();
     if (!$rounds) return [];
     $ids = array_map(fn($r) => (int) $r['id'], $rounds);
-    $stmt = $pdo->prepare("SELECT round_id, user_id, choice FROM group_round_answers WHERE round_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY locked_at");
+    $hasSure = gsHasNotes($pdo);
+    $stmt = $pdo->prepare("SELECT round_id, user_id, choice" . ($hasSure ? ", sure" : "") . "
+        FROM group_round_answers WHERE round_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY locked_at");
     $stmt->execute($ids);
     $answers = [];
-    foreach ($stmt->fetchAll() as $a) $answers[(int) $a['round_id']][] = ['user_id' => (int) $a['user_id'], 'choice' => (int) $a['choice']];
+    $mySure = [];
+    foreach ($stmt->fetchAll() as $a) {
+        $rid = (int) $a['round_id'];
+        $uid = (int) $a['user_id'];
+        // sure never rides along in `answers`: only the caller's own my_sure leaves
+        $answers[$rid][] = ['user_id' => $uid, 'choice' => (int) $a['choice']];
+        if ($hasSure) $mySure[$rid][$uid] = $a['sure'] !== null ? (int) $a['sure'] : null;
+    }
 
-    return array_map(function ($r) use ($answers, $userId) {
-        $a = $answers[(int) $r['id']] ?? [];
+    return array_map(function ($r) use ($answers, $mySure, $hasSure, $userId) {
+        $rid = (int) $r['id'];
+        $a = $answers[$rid] ?? [];
         $mine = array_values(array_filter($a, fn($x) => $x['user_id'] === $userId));
         $out = [
-            'id'        => (int) $r['id'],
+            'id'        => $rid,
             'source'    => $r['source'],
             'question'  => $r['question'],
             'options'   => json_decode($r['options'], true) ?: [],
@@ -1148,6 +1266,7 @@ function gsRoundsFor(PDO $pdo, int $sessionId, int $userId): array {
             'timeout'   => GS_ROUND_TIMEOUT_SECONDS,
             'locked'    => array_map(fn($x) => $x['user_id'], $a),
             'my_choice' => $mine ? $mine[0]['choice'] : null,
+            'my_sure'   => $hasSure && $mine ? ($mySure[$rid][$userId] ?? null) : null,
         ];
         if ($r['status'] === 'revealed') {
             $out['answers'] = $a;
@@ -1254,18 +1373,147 @@ function gsMissedRounds(PDO $pdo, int $sessionId, int $userId): array {
     return array_map(fn($r) => ['id' => (int) $r['id'], 'question' => $r['question']], $stmt->fetchAll());
 }
 
+/** The ending's numbers and moments: plain SQL, no AI, 4 queries (including
+ *  gsBridge). Wrapped so a surprise here can never cost anyone their recap. */
+function gsWrap(PDO $pdo, array $session, array $participants): ?array {
+    try {
+        $sessionId = (int) $session['id'];
+
+        // Totals worked out in SQL: PHP and MySQL don't share a timezone here
+        $stmt = $pdo->prepare("SELECT
+            (SELECT COUNT(*) FROM group_session_messages WHERE session_id = ? AND sender_type = 'student') AS said,
+            (SELECT TIMESTAMPDIFF(MINUTE, MIN(created_at), MAX(created_at)) FROM group_session_messages
+              WHERE session_id = ? AND sender_type = 'student') AS minutes,
+            (SELECT COUNT(DISTINCT teacher_user_id) FROM group_session_turns WHERE session_id = ?) AS turns
+        ");
+        $stmt->execute([$sessionId, $sessionId, $sessionId]);
+        $agg = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        // Every round in the room with its answers: revealed ones feed rounds
+        // and split, all answers feed how many people took part
+        $stmt = $pdo->prepare("SELECT r.id AS round_id, r.status, r.question, r.options, r.correct_index, r.explanation,
+                a.user_id, a.choice
+            FROM group_rounds r
+            LEFT JOIN group_round_answers a ON a.round_id = r.id
+            WHERE r.session_id = ?
+            ORDER BY r.id ASC
+        ");
+        $stmt->execute([$sessionId]);
+        $rounds = [];
+        $answerers = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $rid = (int) $row['round_id'];
+            if ($row['user_id'] !== null) $answerers[(int) $row['user_id']] = true;
+            if ($row['status'] !== 'revealed') continue;
+            if (!isset($rounds[$rid])) {
+                $rounds[$rid] = [
+                    'question'    => $row['question'],
+                    'options'     => json_decode($row['options'], true) ?: [],
+                    'correct'     => (int) $row['correct_index'],
+                    'explanation' => $row['explanation'],
+                    'counts'      => [],
+                    'total'       => 0,
+                ];
+            }
+            if ($row['choice'] !== null) {
+                $choice = (int) $row['choice'];
+                $rounds[$rid]['counts'][$choice] = ($rounds[$rid]['counts'][$choice] ?? 0) + 1;
+                $rounds[$rid]['total']++;
+            }
+        }
+        $roundCount = count($rounds);
+        if ((int) ($agg['said'] ?? 0) < GS_RECAP_MIN_SAID && $roundCount === 0) return null;
+
+        $people = 0;
+        foreach ($participants as $p) {
+            if ((int) ($p['said'] ?? 0) > 0 || isset($answerers[(int) $p['user_id']])) $people++;
+        }
+
+        // The line: most Clicked, between 3 and 140 characters once whitespace is
+        // collapsed to spaces (which also removes line breaks); newest wins ties
+        $line = null;
+        $stmt = $pdo->prepare("SELECT m.id, m.student_user_id, m.content,
+                (SELECT COUNT(*) FROM group_message_reactions r
+                  WHERE r.message_id = m.id AND r.kind = 'clicked') AS clicked
+            FROM group_session_messages m
+            WHERE m.session_id = ? AND m.sender_type = 'student' AND m.student_user_id IS NOT NULL
+              AND EXISTS (SELECT 1 FROM group_message_reactions r2 WHERE r2.message_id = m.id AND r2.kind = 'clicked')
+            ORDER BY clicked DESC, m.created_at DESC, m.id DESC
+        ");
+        $stmt->execute([$sessionId]);
+        foreach ($stmt->fetchAll() as $row) {
+            $text = trim(preg_replace('/[\s\x{00A0}\x{2028}\x{2029}]+/u', ' ', $row['content']));
+            $len = mb_strlen($text);
+            if ($len < 3 || $len > 140 || preg_match('/[\r\n]/', $text)) continue;
+            $line = ['user_id' => (int) $row['student_user_id'], 'text' => $text, 'clicked' => (int) $row['clicked']];
+            break;
+        }
+
+        // The split: revealed round, 2+ answers and 1+ wrong, closest to even;
+        // newer wins ties
+        $split = null;
+        $bestRid = null;
+        $bestScore = null;
+        foreach ($rounds as $rid => $round) {
+            $right = (int) ($round['counts'][$round['correct']] ?? 0);
+            $wrong = $round['total'] - $right;
+            if ($round['total'] < 2 || $wrong < 1) continue;
+            $score = abs($right - $wrong);
+            if ($bestScore === null || $score <= $bestScore) {
+                $bestScore = $score;
+                $bestRid = $rid;
+            }
+        }
+        if ($bestRid !== null) {
+            $round = $rounds[$bestRid];
+            $options = [];
+            foreach ($round['options'] as $i => $text) {
+                $count = (int) ($round['counts'][$i] ?? 0);
+                $isCorrect = (int) $i === $round['correct'];
+                // Only options somebody picked, plus the right one even at 0
+                if (!$isCorrect && $count === 0) continue;
+                $options[] = ['text' => (string) $text, 'count' => $count, 'correct' => $isCorrect, '_i' => (int) $i];
+            }
+            usort($options, function ($a, $b) {
+                if ($a['correct'] !== $b['correct']) return $a['correct'] ? -1 : 1;
+                if ($a['count'] !== $b['count']) return $b['count'] <=> $a['count'];
+                return $a['_i'] <=> $b['_i'];
+            });
+            $split = [
+                'question'    => $round['question'],
+                'options'     => array_map(fn($o) => ['text' => $o['text'], 'count' => $o['count'], 'correct' => $o['correct']], $options),
+                'explanation' => $round['explanation'],
+            ];
+        }
+
+        return [
+            'minutes' => max(1, (int) ($agg['minutes'] ?? 0)),
+            'people'  => $people,
+            'turns'   => (int) ($agg['turns'] ?? 0),
+            'rounds'  => $roundCount,
+            'built'   => (int) gsBridge($pdo, $sessionId)['built'],
+            'line'    => $line,
+            'split'   => $split,
+        ];
+    } catch (Throwable $e) {
+        error_log('gsWrap: ' . $e->getMessage());
+        return null;
+    }
+}
+
 function gsRecap(PDO $pdo, int $userId, array $data, array $keys): void {
     $sessionId = (int) ($data['session_id'] ?? 0);
     if (!($m = gsRequireMember($pdo, $userId, $sessionId))) return;
     [$session, $participants] = $m;
     if ($session['status'] !== 'completed') { gsFail(409, 'The recap is written once the session ends.'); return; }
 
-    $respond = function (?string $json, bool $pending = false) use ($pdo, $sessionId, $userId) {
+    $respond = function (?string $json, bool $pending = false) use ($pdo, $session, $participants, $sessionId, $userId) {
         echo json_encode([
             'success' => true,
             'pending' => $pending,
             'recap'   => gsRecapFor($json, $userId),
             'missed'  => gsMissedRounds($pdo, $sessionId, $userId),
+            'wrap'    => gsWrap($pdo, $session, $participants),
         ]);
     };
     if ($session['recap'] !== null) { $respond($session['recap']); return; }
